@@ -44,6 +44,8 @@ interface PostImage {
     data_agendamento: string | null;
     ordem: number;
     identificador_veiculo?: string | null;
+    layout_id?: string | null;
+    layout_nome?: string | null;
 }
 
 interface GroupedPost {
@@ -56,6 +58,8 @@ interface GroupedPost {
     created_at: string;
     reelsCover?: string;
     identificador_veiculo?: string | null;
+    layout_id?: string | null;
+    layout_nome?: string | null;
 }
 
 export function PostScheduler({ client }: { client: Client }) {
@@ -107,6 +111,7 @@ export function PostScheduler({ client }: { client: Client }) {
     const [isUploadingStory, setIsUploadingStory] = useState<Record<string, boolean>>({});
 
     useEffect(() => {
+        setCategoryFilter("TODOS");
         fetchImages();
     }, [client.name]);
 
@@ -138,7 +143,10 @@ export function PostScheduler({ client }: { client: Client }) {
                     ? img.veiculo_gerado!.trim()
                     : (isSoldFormat ? `Vendido ${img.id}` : (img.id ? `Vendido ${img.id}` : "Sem Veículo"));
 
-                const key = hasVehicle ? `${vehicle}-${format}` : `ID-${img.id}-${format}`;
+                const layoutKey = (img.layout_id || img.layout_nome || "").trim();
+                const key = hasVehicle
+                    ? `${vehicle}-${format}${layoutKey ? `-${layoutKey}` : ""}`
+                    : `ID-${img.id}-${format}`;
 
                 const cleanCaption = img.descricao || "";
 
@@ -152,15 +160,27 @@ export function PostScheduler({ client }: { client: Client }) {
                         postType: format === "REELS" || format === "VENDIDO REELS" 
                             ? "REELS"
                             : (format === "FEED" || format === "VENDIDO FEED"
-                                ? (hasVehicle && filteredImages.filter(i => i.veiculo_gerado === vehicle && i.formato === format).length > 1 ? "CARROSSEL" : "ESTATICA")
+                                ? (hasVehicle && filteredImages.filter(i =>
+                                    i.veiculo_gerado === vehicle &&
+                                    i.formato === format &&
+                                    ((i.layout_id || i.layout_nome || "").trim() === layoutKey)
+                                ).length > 1 ? "CARROSSEL" : "ESTATICA")
                                 : "IMAGEM"),
                         created_at: img.created_at,
-                        identificador_veiculo: img.identificador_veiculo || null
+                        identificador_veiculo: img.identificador_veiculo || null,
+                        layout_id: img.layout_id || null,
+                        layout_nome: img.layout_nome || null
                     };
                 }
-                // If any image already has an identifier, carry it to the group
+                // If any image already has an identifier or layout metadata, carry it to the group
                 if (img.identificador_veiculo && !groups[key].identificador_veiculo) {
                     groups[key].identificador_veiculo = img.identificador_veiculo;
+                }
+                if (img.layout_id && !groups[key].layout_id) {
+                    groups[key].layout_id = img.layout_id;
+                }
+                if (img.layout_nome && !groups[key].layout_nome) {
+                    groups[key].layout_nome = img.layout_nome;
                 }
                 groups[key].images.push(img);
                 if (img.descricao?.includes("REELS_COVER:")) {
@@ -351,7 +371,9 @@ export function PostScheduler({ client }: { client: Client }) {
                     publicado: false,
                     veiculo_gerado: post.veiculo_gerado,
                     adicionado_manualmente: true,
-                    ordem: nextOrder
+                    ordem: nextOrder,
+                    layout_id: post.layout_id || null,
+                    layout_nome: post.layout_nome || null
                 }]);
 
                 if (!result.success) throw new Error(result.error);
@@ -406,7 +428,9 @@ export function PostScheduler({ client }: { client: Client }) {
                     publicado: false,
                     veiculo_gerado: post.veiculo_gerado,
                     adicionado_manualmente: true,
-                    ordem: nextOrder
+                    ordem: nextOrder,
+                    layout_id: post.layout_id || null,
+                    layout_nome: post.layout_nome || null
                 }]);
 
                 if (!result.success) throw new Error(result.error);
@@ -521,7 +545,9 @@ export function PostScheduler({ client }: { client: Client }) {
                     publicado: false,
                     veiculo_gerado: post.veiculo_gerado,
                     adicionado_manualmente: true,
-                    ordem: nextOrder
+                    ordem: nextOrder,
+                    layout_id: post.layout_id || null,
+                    layout_nome: post.layout_nome || null
                 }]);
 
                 if (!result.success) throw new Error(result.error);
@@ -624,6 +650,10 @@ export function PostScheduler({ client }: { client: Client }) {
 
         const defaultCaption = matchingLayout?.captionTemplate || client.captionTemplate || "";
 
+        const activeSelectedLayout = categoryFilter !== "TODOS"
+            ? client.layouts?.find((l: any) => l.id === categoryFilter || l.nome === categoryFilter)
+            : null;
+
         const newPost: GroupedPost = {
             id,
             veiculo_gerado: newPostVehicle.trim(),
@@ -631,7 +661,9 @@ export function PostScheduler({ client }: { client: Client }) {
             images: [],
             caption: defaultCaption,
             postType: newPostType,
-            created_at: new Date().toISOString()
+            created_at: new Date().toISOString(),
+            layout_id: activeSelectedLayout?.id || null,
+            layout_nome: activeSelectedLayout?.nome || null
         };
         setGroupedPosts(prev => [newPost, ...prev]);
         setViewFilter(newPostFormat);
@@ -840,32 +872,96 @@ export function PostScheduler({ client }: { client: Client }) {
             { id: "VENDIDOS", nome: "Vendidos", categoria: "vendido", icone: "🏷️" }
         ];
 
-    const getPostModelMatch = (post: GroupedPost) => {
+    const normalizeLayoutText = (val?: string | null) =>
+        (val || "")
+            .trim()
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+
+    const inferCategoryFromName = (name?: string | null): "vendido" | "depor" | "padrao" => {
+        const n = normalizeLayoutText(name);
+        if (n.includes("vendido")) return "vendido";
+        if (n.includes("de/por") || n.includes("de_por") || n.includes("de por") || n.includes("depor")) return "depor";
+        return "padrao";
+    };
+
+    const resolvePostModel = (post: GroupedPost) => {
+        const postLayoutId = (post.layout_id || "").trim();
+        const postLayoutNome = (post.layout_nome || "").trim();
+        const hasExplicitLayout = Boolean(postLayoutId || postLayoutNome);
+
+        // 1. Tenta correspondência exata por layout_id nos modelos do cliente
+        if (postLayoutId) {
+            const byId = clientModels.find(m => m.id === postLayoutId);
+            if (byId) {
+                return {
+                    matchedModel: byId,
+                    categoria: byId.categoria as "vendido" | "depor" | "padrao",
+                    badgeLabel: byId.nome,
+                    hasExplicitLayout: true
+                };
+            }
+        }
+
+        // 2. Tenta correspondência por layout_nome (normalizado) nos modelos do cliente
+        if (postLayoutNome) {
+            const normNome = normalizeLayoutText(postLayoutNome);
+            const byName = clientModels.find(m => normalizeLayoutText(m.nome) === normNome);
+            if (byName) {
+                return {
+                    matchedModel: byName,
+                    categoria: byName.categoria as "vendido" | "depor" | "padrao",
+                    badgeLabel: byName.nome,
+                    hasExplicitLayout: true
+                };
+            }
+
+            // Layout salvo no banco, mas nome não bate exatamente com nenhum layout atual do cliente
+            const inferredCat = inferCategoryFromName(postLayoutNome);
+            return {
+                matchedModel: null,
+                categoria: inferredCat,
+                badgeLabel: postLayoutNome,
+                hasExplicitLayout: true
+            };
+        }
+
+        // 3. Fallback legado (para posts antigos sem layout_id/layout_nome preenchidos)
         const fmtUpper = (post.formato || "").toUpperCase();
         const isSold = fmtUpper.startsWith("VENDIDO ") || post.veiculo_gerado?.toLowerCase().includes("vendido");
         const isDePor = fmtUpper.includes("DE/POR") || fmtUpper.includes("DE_POR") || post.veiculo_gerado?.toLowerCase().includes("de/por") || post.caption?.toLowerCase().includes("de/por");
 
-        if (isSold) return "vendido";
-        if (isDePor) return "depor";
-        return "padrao";
+        const categoria: "vendido" | "depor" | "padrao" = isSold ? "vendido" : isDePor ? "depor" : "padrao";
+        const fallbackModel = clientModels.find(m => m.categoria === categoria) || null;
+        return {
+            matchedModel: fallbackModel,
+            categoria,
+            badgeLabel: fallbackModel?.nome || (categoria === "vendido" ? "Vendido" : categoria === "depor" ? "DE/POR" : "Padrão"),
+            hasExplicitLayout
+        };
     };
 
     const filteredPosts = groupedPosts.filter(p => {
         const fmtUpper = (p.formato || "").toUpperCase();
-        const postModelType = getPostModelMatch(p);
+        const resolved = resolvePostModel(p);
 
-        // Filtro por Modelo do Cliente
+        // Filtro por Modelo / Layout do Cliente
         if (categoryFilter !== "TODOS") {
             const selectedModel = clientModels.find(m => m.id === categoryFilter || m.nome === categoryFilter);
             if (selectedModel) {
-                if (selectedModel.categoria === "vendido" && postModelType !== "vendido") return false;
-                if (selectedModel.categoria === "depor" && postModelType !== "depor") return false;
-                if (selectedModel.categoria === "padrao" && postModelType !== "padrao") return false;
+                if (resolved.hasExplicitLayout && resolved.matchedModel) {
+                    // Correspondência exata pelo layout vinculado (separa mesmo layouts da mesma categoria)
+                    if (resolved.matchedModel.id !== selectedModel.id) return false;
+                } else {
+                    // Fallback por categoria (posts legados sem layout_id/layout_nome ou layout renomeado)
+                    if (selectedModel.categoria !== resolved.categoria) return false;
+                }
             } else {
                 // Caso legado por ID direto
-                if (categoryFilter === "PADRAO" && postModelType !== "padrao") return false;
-                if (categoryFilter === "DEPOR" && postModelType !== "depor") return false;
-                if (categoryFilter === "VENDIDOS" && postModelType !== "vendido") return false;
+                if (categoryFilter === "PADRAO" && resolved.categoria !== "padrao") return false;
+                if (categoryFilter === "DEPOR" && resolved.categoria !== "depor") return false;
+                if (categoryFilter === "VENDIDOS" && resolved.categoria !== "vendido") return false;
             }
         }
 
@@ -973,9 +1069,9 @@ export function PostScheduler({ client }: { client: Client }) {
                                             <div className="flex items-center gap-2">
                                                 <p className="text-sm font-bold text-white leading-none">{client.name}</p>
                                                 {(() => {
-                                                    const matchType = getPostModelMatch(post);
-                                                    const matchingModel = clientModels.find(m => m.categoria === matchType);
-                                                    const badgeLabel = matchingModel?.nome || (matchType === "vendido" ? "Vendido" : matchType === "depor" ? "DE/POR" : "Padrão");
+                                                    const resolved = resolvePostModel(post);
+                                                    const matchType = resolved.categoria;
+                                                    const badgeLabel = resolved.badgeLabel;
                                                     const badgeColor = matchType === "vendido"
                                                         ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
                                                         : matchType === "depor"
