@@ -58,6 +58,7 @@ export function ClientManager() {
     const [autocertoPassword, setAutocertoPassword] = useState("");
     const [autocertoXmlUrl, setAutocertoXmlUrl] = useState("");
     const [revendaMaisUrl, setRevendaMaisUrl] = useState("");
+    const [nocodbInstancia, setNocodbInstancia] = useState("");
     const [nomeGrupoWhatsapp, setNomeGrupoWhatsapp] = useState("");
     const [numeroGrupoWhatsapp, setNumeroGrupoWhatsapp] = useState("");
     const [uazapiGroups, setUazapiGroups] = useState<{ name: string; jid: string }[]>([]);
@@ -69,6 +70,8 @@ export function ClientManager() {
     const [isLoadingNocoBases, setIsLoadingNocoBases] = useState(false);
     const [nocoTables, setNocoTables] = useState<{ id: string; title: string }[]>([]);
     const [isLoadingNocoTables, setIsLoadingNocoTables] = useState(false);
+    const [nocoInstancias, setNocoInstancias] = useState<string[]>([]);
+    const [isLoadingNocoInstancias, setIsLoadingNocoInstancias] = useState(false);
 
     // Clickup Clients data
     const [clickupClients, setClickupClients] = useState<{id: string, name: string}[]>([]);
@@ -99,6 +102,21 @@ export function ClientManager() {
             setNocoTables([]);
         }
     }, [integracaoTipo, boomCustomerKey]);
+
+    // Fetch distinct 'instancia' values when NocoDB Base + Tables change
+    useEffect(() => {
+        if (integracaoTipo === "NOCODB" && boomCustomerKey && revendaMaisUrl) {
+            setIsLoadingNocoInstancias(true);
+            import("@/app/actions/estoque").then(({ getNocoDbInstanciasAction }) => {
+                getNocoDbInstanciasAction(boomCustomerKey, revendaMaisUrl).then(res => {
+                    if (res.success && res.data) setNocoInstancias(res.data);
+                    else setNocoInstancias([]);
+                }).finally(() => setIsLoadingNocoInstancias(false));
+            });
+        } else {
+            setNocoInstancias([]);
+        }
+    }, [integracaoTipo, boomCustomerKey, revendaMaisUrl]);
 
     // Fetch ClickUp Clients on mount
     useEffect(() => {
@@ -158,6 +176,7 @@ export function ClientManager() {
         setAutocertoPassword("");
         setAutocertoXmlUrl("");
         setRevendaMaisUrl("");
+        setNocodbInstancia("");
         setNomeGrupoWhatsapp("");
         setNumeroGrupoWhatsapp("");
         setColumns([{ id: crypto.randomUUID(), name: "Título", type: "text" }]); // Default column
@@ -203,6 +222,7 @@ export function ClientManager() {
         setAutocertoPassword(client.autocertoPassword || "");
         setAutocertoXmlUrl(client.autocertoXmlUrl || "");
         setRevendaMaisUrl(client.revendaMaisUrl || "");
+        setNocodbInstancia(client.nocodbInstancia || "");
         setNomeGrupoWhatsapp(client.nomeGrupoWhatsapp || "");
         setNumeroGrupoWhatsapp(client.numeroGrupoWhatsapp || "");
         setColumns([...client.columns]);
@@ -248,6 +268,7 @@ export function ClientManager() {
             autocertoPassword,
             autocertoXmlUrl,
             revendaMaisUrl,
+            nocodbInstancia,
             nomeGrupoWhatsapp,
             numeroGrupoWhatsapp,
             columns: columns.filter((c) => c.name.trim() !== ""),
@@ -890,6 +911,7 @@ export function ClientManager() {
                                             onChange={(e) => {
                                                 setBoomCustomerKey(e.target.value);
                                                 setRevendaMaisUrl(""); // Reset selected tables on base change
+                                                setNocodbInstancia(""); // Reset instance filter on base change
                                             }}
                                         >
                                             <option value="">Selecione uma base...</option>
@@ -978,6 +1000,70 @@ export function ClientManager() {
                                                         {revendaMaisUrl || "(Nenhuma selecionada)"}
                                                     </strong>
                                                 </span>
+                                            </div>
+
+                                            {/* Filtro por Instância (para bases compartilhadas com múltiplos clientes) */}
+                                            <div className="mt-4 pt-4 border-t border-indigo-500/15">
+                                                <div className="flex items-center justify-between mb-1">
+                                                    <label className="block text-sm font-medium">
+                                                        Filtro por Instância <span className="text-xs font-normal text-slate-400">(campo <code className="text-indigo-300">instancia</code> — opcional)</span>
+                                                    </label>
+                                                    {isLoadingNocoInstancias && (
+                                                        <span className="text-[11px] text-indigo-400 flex items-center">
+                                                            <Loader2 className="w-3 h-3 animate-spin mr-1" /> Buscando instâncias...
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-xs text-muted-foreground mb-2">
+                                                    Use quando a tabela de estoque contém veículos de vários clientes. Deixe vazio para puxar todos os registros da tabela.
+                                                </p>
+                                                <div className="flex gap-2">
+                                                    <Input
+                                                        value={nocodbInstancia}
+                                                        onChange={(e) => setNocodbInstancia(e.target.value)}
+                                                        placeholder="Ex: Davi, PittaMotos, Styllo..."
+                                                        className="bg-slate-900 border-slate-700 text-white"
+                                                    />
+                                                    {nocodbInstancia && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() => setNocodbInstancia("")}
+                                                            className="border-slate-700 text-slate-300 hover:text-white shrink-0"
+                                                        >
+                                                            Limpar
+                                                        </Button>
+                                                    )}
+                                                </div>
+
+                                                {nocoInstancias.length > 0 && (
+                                                    <div className="mt-2.5">
+                                                        <span className="text-[11px] text-slate-400 block mb-1.5">
+                                                            Instâncias encontradas na tabela (clique para selecionar):
+                                                        </span>
+                                                        <div className="flex flex-wrap gap-1.5">
+                                                            {nocoInstancias.map((inst) => {
+                                                                const isSelected = nocodbInstancia.trim().toLowerCase() === inst.toLowerCase();
+                                                                return (
+                                                                    <button
+                                                                        key={inst}
+                                                                        type="button"
+                                                                        onClick={() => setNocodbInstancia(isSelected ? "" : inst)}
+                                                                        className={cn(
+                                                                            "px-2.5 py-1 rounded-md text-xs font-medium border transition-colors",
+                                                                            isSelected
+                                                                                ? "bg-indigo-600/30 border-indigo-400 text-indigo-100"
+                                                                                : "bg-slate-900/70 border-slate-700 text-slate-300 hover:border-indigo-500/50 hover:text-white"
+                                                                        )}
+                                                                    >
+                                                                        {inst}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     )}

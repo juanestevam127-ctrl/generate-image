@@ -107,6 +107,7 @@ export interface Client {
     autocertoPassword?: string;
     autocertoXmlUrl?: string;
     revendaMaisUrl?: string;
+    nocodbInstancia?: string;
     nomeGrupoWhatsapp?: string;
     numeroGrupoWhatsapp?: string;
 }
@@ -232,6 +233,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                     autocertoPassword: c.autocerto_password,
                     autocertoXmlUrl: c.autocerto_xml_url,
                     revendaMaisUrl: c.revenda_mais_url,
+                    nocodbInstancia: c.nocodb_instancia || "",
                     nomeGrupoWhatsapp: c.nome_grupo_whatsapp || "",
                     numeroGrupoWhatsapp: c.numero_grupo_whatsapp || "",
                     layouts: c.layouts || []
@@ -408,6 +410,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             autocertoPassword: result.data.autocerto_password,
             autocertoXmlUrl: result.data.autocerto_xml_url,
             revendaMaisUrl: result.data.revenda_mais_url,
+            nocodbInstancia: result.data.nocodb_instancia || "",
             nomeGrupoWhatsapp: result.data.nome_grupo_whatsapp || "",
             numeroGrupoWhatsapp: result.data.numero_grupo_whatsapp || "",
             layouts: result.data.layouts || []

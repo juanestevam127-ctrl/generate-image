@@ -84,6 +84,7 @@ export async function addClientAction(data: any) {
         autocerto_password: data.autocertoPassword,
         autocerto_xml_url: data.autocertoXmlUrl,
         revenda_mais_url: data.revendaMaisUrl,
+        nocodb_instancia: data.nocodbInstancia || "",
         nome_grupo_whatsapp: data.nomeGrupoWhatsapp || "",
         numero_grupo_whatsapp: data.numeroGrupoWhatsapp || "",
         layouts: data.layouts || []
@@ -139,6 +140,7 @@ export async function updateClientAction(id: string, updates: any) {
     if (updates.autocertoPassword !== undefined) dbUpdates.autocerto_password = updates.autocertoPassword;
     if (updates.autocertoXmlUrl !== undefined) dbUpdates.autocerto_xml_url = updates.autocertoXmlUrl;
     if (updates.revendaMaisUrl !== undefined) dbUpdates.revenda_mais_url = updates.revendaMaisUrl;
+    if (updates.nocodbInstancia !== undefined) dbUpdates.nocodb_instancia = updates.nocodbInstancia;
     if (updates.nomeGrupoWhatsapp !== undefined) dbUpdates.nome_grupo_whatsapp = updates.nomeGrupoWhatsapp;
     if (updates.numeroGrupoWhatsapp !== undefined) dbUpdates.numero_grupo_whatsapp = updates.numeroGrupoWhatsapp;
     if (updates.layouts !== undefined) dbUpdates.layouts = updates.layouts;

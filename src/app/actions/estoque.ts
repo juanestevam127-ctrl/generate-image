@@ -811,11 +811,76 @@ export async function getNocoDbTablesAction(baseIdentifier: string) {
     }
 }
 
+export async function getNocoDbInstanciasAction(baseIdentifier: string, tableNames: string) {
+    try {
+        if (!baseIdentifier || !tableNames) return { success: true, data: [] as string[] };
+        const host = "https://evolution-nocodb.4lap5g.easypanel.host";
+        const token = "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u";
+        const headers = { "xc-token": token };
+
+        let projectId = baseIdentifier;
+        if (!baseIdentifier.startsWith("p")) {
+            const bRes = await fetch(`${host}/api/v1/db/meta/projects`, { headers });
+            if (bRes.ok) {
+                const bData = await bRes.json();
+                const found = (bData.list || []).find((b: any) =>
+                    (b.title && b.title.toLowerCase() === baseIdentifier.toLowerCase()) ||
+                    (b.id && b.id.toLowerCase() === baseIdentifier.toLowerCase())
+                );
+                if (found) projectId = found.id;
+            }
+        }
+
+        const tRes = await fetch(`${host}/api/v1/db/meta/projects/${projectId}/tables`, { headers });
+        if (!tRes.ok) return { success: true, data: [] as string[] };
+        const tData = await tRes.json();
+        const allTables: any[] = tData.list || [];
+
+        const selectedNames = tableNames.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+        const matchedTables = allTables.filter((t: any) =>
+            selectedNames.includes((t.title || "").toLowerCase()) ||
+            selectedNames.includes((t.id || "").toLowerCase())
+        );
+
+        const instanciasSet = new Set<string>();
+        for (const tbl of matchedTables) {
+            try {
+                // Pagina para coletar todas as instâncias distintas disponíveis (apenas campo instancia)
+                let offset = 0;
+                const limit = 500;
+                for (let page = 0; page < 10; page++) {
+                    const rRes = await fetch(
+                        `${host}/api/v2/tables/${tbl.id}/records?limit=${limit}&offset=${offset}&fields=instancia`,
+                        { headers }
+                    );
+                    if (!rRes.ok) break;
+                    const rData = await rRes.json();
+                    const list: any[] = rData.list || [];
+                    for (const row of list) {
+                        const val = row.instancia ?? row.Instancia ?? row.INSTANCIA;
+                        if (val && typeof val === "string" && val.trim()) {
+                            instanciasSet.add(val.trim());
+                        }
+                    }
+                    if (rData.pageInfo?.isLastPage || list.length < limit) break;
+                    offset += limit;
+                }
+            } catch {
+                // Tabela pode não possuir coluna instancia — ignora silenciosamente
+            }
+        }
+
+        return { success: true, data: Array.from(instanciasSet).sort((a, b) => a.localeCompare(b)) };
+    } catch (e: any) {
+        return { success: false, error: e.message || "Erro ao buscar instâncias no NocoDB.", data: [] as string[] };
+    }
+}
+
 export async function fetchNocoDbInventoryAction(clientId: string) {
     try {
         const { data: client, error } = await supabase
             .from("clientes")
-            .select("integracao_tipo, boom_customer_key, revenda_mais_url, boom_url, boom_token")
+            .select("integracao_tipo, boom_customer_key, revenda_mais_url, boom_url, boom_token, nocodb_instancia")
             .eq("id", clientId)
             .single();
 
@@ -835,6 +900,11 @@ export async function fetchNocoDbInventoryAction(clientId: string) {
 
         const baseIdentifier = (client.boom_customer_key || "").trim();
         const tablePrefixOrNames = (client.revenda_mais_url || "").trim();
+        const instanciaFilterRaw = (client.nocodb_instancia || "").trim();
+        const instanciaFilters = instanciaFilterRaw
+            ? instanciaFilterRaw.split(",").map((s: string) => s.trim()).filter(Boolean)
+            : [];
+        const instanciaFiltersLower = instanciaFilters.map((s: string) => s.toLowerCase());
 
         if (!baseIdentifier) {
             return { success: false, error: "Nome ou ID da Base do NocoDB não configurado no cliente." };
@@ -884,16 +954,26 @@ export async function fetchNocoDbInventoryAction(clientId: string) {
                     targetTables.push({ table: t, status: isInativo ? "inativo" : "ativo" });
                 }
             }
-        } else {
-            const prefix = tablePrefixOrNames.toLowerCase().replace(/_estoque.*$/, "");
-            for (const t of allTables) {
-                const tTitle = (t.title || "").toLowerCase();
-                const matchesPrefix = !prefix || tTitle.startsWith(prefix) || tTitle.includes(prefix);
-                if (matchesPrefix) {
-                    if (tTitle.endsWith("_estoque") || tTitle === `${prefix}_estoque` || tTitle === "estoque") {
-                        targetTables.push({ table: t, status: "ativo" });
-                    } else if (tTitle.endsWith("_estoque_inativo") || tTitle.includes("estoque_inativo") || tTitle === `${prefix}_estoque_inativo`) {
-                        targetTables.push({ table: t, status: "inativo" });
+        } else if (tablePrefixOrNames) {
+            const exactTable = allTables.find((t: any) =>
+                (t.title || "").toLowerCase() === tablePrefixOrNames.toLowerCase() ||
+                (t.id || "").toLowerCase() === tablePrefixOrNames.toLowerCase()
+            );
+            if (exactTable) {
+                const tTitle = (exactTable.title || "").toLowerCase();
+                const isInativo = tTitle.includes("inativo") || tTitle.includes("desativ");
+                targetTables.push({ table: exactTable, status: isInativo ? "inativo" : "ativo" });
+            } else {
+                const prefix = tablePrefixOrNames.toLowerCase().replace(/_estoque.*$/, "");
+                for (const t of allTables) {
+                    const tTitle = (t.title || "").toLowerCase();
+                    const matchesPrefix = !prefix || tTitle.startsWith(prefix) || tTitle.includes(prefix);
+                    if (matchesPrefix) {
+                        if (tTitle.endsWith("_estoque") || tTitle === `${prefix}_estoque` || tTitle === "estoque") {
+                            targetTables.push({ table: t, status: "ativo" });
+                        } else if (tTitle.endsWith("_estoque_inativo") || tTitle.includes("estoque_inativo") || tTitle === `${prefix}_estoque_inativo`) {
+                            targetTables.push({ table: t, status: "inativo" });
+                        }
                     }
                 }
             }
@@ -917,20 +997,44 @@ export async function fetchNocoDbInventoryAction(clientId: string) {
             };
         }
 
-        // 4. Buscar registros das tabelas encontradas (ativo e inativo mesclados)
+        // 4. Buscar registros das tabelas encontradas (ativo e inativo mesclados), com paginação e filtro por instância
         let mergedVehicles: any[] = [];
 
         for (const { table, status } of targetTables) {
             try {
-                const recRes = await fetch(`${nocoHost}/api/v2/tables/${table.id}/records?limit=250`, { headers });
-                if (!recRes.ok) {
-                    console.error(`Erro ao buscar registros da tabela ${table.title} (${table.id}):`, recRes.statusText);
-                    continue;
+                const rows: any[] = [];
+                let offset = 0;
+                const limit = 250;
+                // Quando há 1 instância configurada, aplica também filtro server-side no NocoDB (case-insensitive via like)
+                const whereParam = instanciaFilters.length === 1
+                    ? `&where=${encodeURIComponent(`(instancia,like,${instanciaFilters[0]})`)}`
+                    : "";
+
+                for (let page = 0; page < 20; page++) {
+                    const recRes = await fetch(
+                        `${nocoHost}/api/v2/tables/${table.id}/records?limit=${limit}&offset=${offset}${whereParam}`,
+                        { headers }
+                    );
+                    if (!recRes.ok) {
+                        console.error(`Erro ao buscar registros da tabela ${table.title} (${table.id}):`, recRes.statusText);
+                        break;
+                    }
+                    const recData = await recRes.json();
+                    const pageRows: any[] = recData.list || [];
+                    rows.push(...pageRows);
+                    if (recData.pageInfo?.isLastPage || pageRows.length < limit) break;
+                    offset += limit;
                 }
-                const recData = await recRes.json();
-                const rows: any[] = recData.list || [];
 
                 for (const r of rows) {
+                    // Garante correspondência exata (case-insensitive) da instância configurada
+                    if (instanciaFiltersLower.length > 0) {
+                        const rowInstancia = String(r.instancia ?? r.Instancia ?? r.INSTANCIA ?? "").trim().toLowerCase();
+                        if (!instanciaFiltersLower.includes(rowInstancia)) {
+                            continue;
+                        }
+                    }
+
                     const externalKey = String(r.chave_externa || r.Id || r.id || crypto.randomUUID());
                     const markName = (r.marca || "N/A").trim();
                     const modelName = (r.modelo || "N/A").trim();
