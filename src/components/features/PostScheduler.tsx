@@ -1357,145 +1357,142 @@ export function PostScheduler({ client }: { client: Client }) {
                 isOpen={isScheduleModalOpen}
                 onClose={() => setIsScheduleModalOpen(false)}
                 title="Confirmar Agendamento"
-                className="max-w-md"
+                className="max-w-lg max-h-[90vh]"
             >
-                <div className="space-y-6">
-                    {currentPost && (
-                        <div className="bg-white/5 p-4 rounded-lg border border-white/10">
-                            <p className="text-sm text-gray-300 mb-2 font-medium">Resumo do Post</p>
-                            <div className="flex items-center space-x-4">
-                                <div className="w-16 h-16 rounded-md overflow-hidden bg-zinc-800 border border-white/10 shrink-0">
+                <div className="flex flex-col max-h-[calc(90vh-88px)]">
+                    <div className="space-y-3.5 overflow-y-auto pr-1 flex-1 min-h-0">
+                        {currentPost && (
+                            <div className="bg-white/5 p-3 rounded-lg border border-white/10 flex items-center space-x-3">
+                                <div className="w-12 h-12 rounded-md overflow-hidden bg-zinc-800 border border-white/10 shrink-0">
                                     {isVideo(currentPost.images[0].imagem) ? (
                                         <video src={currentPost.images[0].imagem} className="w-full h-full object-cover" />
                                     ) : (
                                         <img src={currentPost.images[0].imagem} className="w-full h-full object-cover" />
                                     )}
                                 </div>
-                                <div>
-                                    <p className="text-white font-bold text-sm truncate w-48">{currentPost.veiculo_gerado}</p>
-                                    <p className="text-xs text-indigo-400 font-bold">{currentPost.formato} • {currentPost.postType} • {currentPost.images.length} item(ns)</p>
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Resumo do Post</p>
+                                    <p className="text-white font-bold text-sm truncate">{currentPost.veiculo_gerado}</p>
+                                    <p className="text-[11px] text-indigo-400 font-bold">{currentPost.formato} • {currentPost.postType} • {currentPost.images.length} item(ns)</p>
                                 </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {/* Seleção de Página / Conta Social */}
-                    {socialAccounts.length > 1 ? (
-                        <div className="space-y-2 bg-indigo-500/10 border border-indigo-500/30 p-3.5 rounded-lg">
-                            <label className="text-xs font-bold uppercase tracking-wider text-indigo-300 block">
-                                Selecione a Página para Publicar *
-                            </label>
-                            <div className="space-y-1.5">
-                                {socialAccounts.map((acc) => {
-                                    const isSelected = selectedAccountId === acc.id;
-                                    const hasMissingCreds = !acc.facebookId || !acc.instagramId || !acc.token;
-                                    return (
-                                        <button
-                                            key={acc.id}
-                                            type="button"
-                                            onClick={() => setSelectedAccountId(acc.id)}
-                                            className={cn(
-                                                "w-full text-left p-2.5 rounded-md border transition-all flex items-center justify-between gap-2",
-                                                isSelected
-                                                    ? "bg-indigo-600/30 border-indigo-400 text-white shadow-sm"
-                                                    : "bg-black/30 border-white/10 text-gray-300 hover:border-indigo-500/50 hover:bg-black/50"
-                                            )}
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="text-xs font-bold truncate">{acc.nome}</p>
-                                                <p className="text-[10px] text-gray-400 font-mono truncate mt-0.5">
-                                                    FB: {acc.facebookId || "—"} • IG: {acc.instagramId || "—"}
+                        {/* Seleção de Página / Conta Social */}
+                        {socialAccounts.length > 1 ? (
+                            <div className="space-y-2 bg-indigo-500/10 border border-indigo-500/30 p-3 rounded-lg">
+                                <label className="text-[11px] font-bold uppercase tracking-wider text-indigo-300 block">
+                                    Selecione a Página para Publicar *
+                                </label>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    {socialAccounts.map((acc) => {
+                                        const isSelected = selectedAccountId === acc.id;
+                                        const hasMissingCreds = !acc.facebookId || !acc.instagramId || !acc.token;
+                                        return (
+                                            <button
+                                                key={acc.id}
+                                                type="button"
+                                                onClick={() => setSelectedAccountId(acc.id)}
+                                                className={cn(
+                                                    "w-full text-left p-2.5 rounded-md border transition-all flex flex-col justify-between gap-1",
+                                                    isSelected
+                                                        ? "bg-indigo-600/30 border-indigo-400 text-white shadow-sm ring-1 ring-indigo-400/50"
+                                                        : "bg-black/30 border-white/10 text-gray-300 hover:border-indigo-500/50 hover:bg-black/50"
+                                                )}
+                                            >
+                                                <div className="flex items-center justify-between gap-1.5 w-full">
+                                                    <p className="text-xs font-bold truncate">{acc.nome}</p>
+                                                    {hasMissingCreds ? (
+                                                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/30 shrink-0">
+                                                            Incompleta
+                                                        </span>
+                                                    ) : isSelected ? (
+                                                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-500 text-white shrink-0">
+                                                            OK
+                                                        </span>
+                                                    ) : null}
+                                                </div>
+                                                <p className="text-[10px] text-gray-400 font-mono truncate">
+                                                    FB: {acc.facebookId || "—"}
                                                 </p>
-                                            </div>
-                                            {hasMissingCreds ? (
-                                                <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/30 shrink-0">
-                                                    Incompleta
-                                                </span>
-                                            ) : isSelected ? (
-                                                <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-500 text-white shrink-0">
-                                                    Selecionada
-                                                </span>
-                                            ) : null}
-                                        </button>
-                                    );
-                                })}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ) : socialAccounts.length === 1 ? (
+                            <div className="bg-white/5 border border-white/10 px-3 py-2 rounded-lg flex items-center justify-between text-xs">
+                                <span className="text-gray-400">Página:</span>
+                                <span className="text-indigo-300 font-semibold truncate ml-2">{socialAccounts[0].nome}</span>
+                            </div>
+                        ) : null}
+
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium text-gray-300">Data</label>
+                                <Input
+                                    type="date"
+                                    value={scheduleDate}
+                                    onChange={(e) => setScheduleDate(e.target.value)}
+                                    className="bg-black/20 h-9 text-sm"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium text-gray-300">Horário</label>
+                                <Input
+                                    type="time"
+                                    value={scheduleTime}
+                                    onChange={(e) => setScheduleTime(e.target.value)}
+                                    className="bg-black/20 h-9 text-sm"
+                                />
                             </div>
                         </div>
-                    ) : socialAccounts.length === 1 ? (
-                        <div className="bg-white/5 border border-white/10 px-3 py-2 rounded-lg flex items-center justify-between text-xs">
-                            <span className="text-gray-400">Página:</span>
-                            <span className="text-indigo-300 font-semibold truncate ml-2">{socialAccounts[0].nome}</span>
-                        </div>
-                    ) : null}
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-gray-300">Data</label>
-                            <Input
-                                type="date"
-                                value={scheduleDate}
-                                onChange={(e) => setScheduleDate(e.target.value)}
-                                className="bg-black/20"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-gray-300">Horário</label>
-                            <Input
-                                type="time"
-                                value={scheduleTime}
-                                onChange={(e) => setScheduleTime(e.target.value)}
-                                className="bg-black/20"
-                            />
-                        </div>
-                    </div>
-
-                    {/* Conflict Warnings */}
-                    {conflicts.length > 0 && (
-                        <div className="bg-red-500/10 border border-red-500/50 p-4 rounded-lg space-y-2">
-                            <p className="text-red-400 text-xs font-bold uppercase tracking-wider flex items-center">
-                                <Clock className="w-3 h-3 mr-2" />
-                                Conflito de Horário Detectado
-                            </p>
-                            {conflicts.map((conflict, idx) => (
-                                <p key={idx} className="text-gray-300 text-[11px] leading-relaxed">
-                                    {conflict.reason}
+                        {/* Conflict Warnings */}
+                        {conflicts.length > 0 && (
+                            <div className="bg-red-500/10 border border-red-500/50 p-3 rounded-lg space-y-1.5">
+                                <p className="text-red-400 text-xs font-bold uppercase tracking-wider flex items-center">
+                                    <Clock className="w-3 h-3 mr-1.5" />
+                                    Conflito de Horário Detectado
                                 </p>
-                            ))}
-                            <p className="text-red-400/80 text-[10px] italic mt-2">
-                                Para evitar bloqueios da Meta, escolha um horário com maior intervalo.
+                                {conflicts.map((conflict, idx) => (
+                                    <p key={idx} className="text-gray-300 text-[11px] leading-relaxed">
+                                        {conflict.reason}
+                                    </p>
+                                ))}
+                                <p className="text-red-400/80 text-[10px] italic">
+                                    Para evitar bloqueios da Meta, escolha um horário com maior intervalo.
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Delay Info + Grupo Info compactos */}
+                        <div className="bg-indigo-500/5 border border-indigo-500/20 p-3 rounded-lg space-y-2">
+                            <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-indigo-400 font-bold uppercase tracking-wider text-[10px]">Intervalos Recomendados</span>
+                                <span className="text-gray-300 font-semibold">
+                                    Divisão: <strong className="text-indigo-400">Grupo {client.divisao_developrs || "Sem Grupo"}</strong>
+                                </span>
+                            </div>
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-gray-400">
+                                {Object.entries(POST_TYPE_CONFIG).filter(([key]) => ["CARROSSEL", "REELS", "ESTATICA"].includes(key)).map(([key, cfg]) => (
+                                    <span key={key}>
+                                        {cfg.label}: <strong className="text-indigo-300">{cfg.delay} min</strong>
+                                    </span>
+                                ))}
+                            </div>
+                            <p className="text-[10px] text-gray-400/90 leading-snug pt-1 border-t border-white/5">
+                                Clientes do mesmo grupo compartilham a fila de postagens (respeite o intervalo acima).
                             </p>
                         </div>
-                    )}
-
-                    {/* Delay Info */}
-                    <div className="bg-indigo-500/5 border border-indigo-500/20 p-4 rounded-lg">
-                        <p className="text-indigo-400 text-[10px] font-bold uppercase tracking-wider mb-2">Intervalos Recomendados</p>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[10px] text-gray-400">
-                            {Object.entries(POST_TYPE_CONFIG).filter(([key]) => ["CARROSSEL", "REELS", "ESTATICA"].includes(key)).map(([key, cfg]) => (
-                                <div key={key} className="flex justify-between border-b border-white/5 py-1">
-                                    <span>{cfg.label}:</span>
-                                    <span className="text-indigo-300 font-bold">{cfg.delay} min</span>
-                                </div>
-                            ))}
-                        </div>
                     </div>
 
-                    {/* Grupo info */}
-                    <div className="bg-white/5 border border-white/10 p-3 rounded-lg text-xs space-y-1.5">
-                        <div className="flex justify-between items-center text-gray-300 font-semibold">
-                            <span>Sua Divisão:</span>
-                            <span className="text-indigo-400 font-bold">Grupo {client.divisao_developrs || "Sem Grupo"}</span>
-                        </div>
-                        <p className="text-[10px] text-gray-400 leading-normal">
-                            Clientes do mesmo grupo compartilham a fila de postagens (devem aguardar o intervalo acima). Clientes de outros grupos podem postar no mesmo horário.
-                        </p>
-                    </div>
-
-                    <div className="flex justify-end pt-4 space-x-3">
-                        <Button variant="ghost" onClick={() => setIsScheduleModalOpen(false)}>Cancelar</Button>
+                    <div className="shrink-0 flex justify-end pt-3 mt-3 border-t border-white/10 space-x-2.5">
+                        <Button variant="ghost" size="sm" onClick={() => setIsScheduleModalOpen(false)}>Cancelar</Button>
                         <Button
                             onClick={() => handleSchedule(true)}
                             disabled={isScheduling}
+                            size="sm"
                             className="!bg-indigo-600 hover:!bg-indigo-700 !text-white font-bold"
                         >
                             {isScheduling ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
@@ -1504,6 +1501,7 @@ export function PostScheduler({ client }: { client: Client }) {
                         <Button
                             onClick={() => handleSchedule(false)}
                             disabled={isScheduling}
+                            size="sm"
                             className="!bg-green-400 hover:!bg-green-500 !text-slate-950 font-bold"
                         >
                             {isScheduling ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarIcon className="w-4 h-4 mr-2" />}

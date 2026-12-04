@@ -38,7 +38,7 @@ export function Modal({ isOpen, onClose, title, children, className }: ModalProp
                 ref={overlayRef}
                 onClick={(e) => e.target === overlayRef.current && onClose()}
                 className={cn(
-                    "relative w-full bg-card border border-border rounded-xl shadow-2xl flex flex-col mx-4 animate-in zoom-in-95 duration-200",
+                    "relative w-full max-h-[95vh] bg-card border border-border rounded-xl shadow-2xl flex flex-col mx-4 animate-in zoom-in-95 duration-200",
                     className
                 )}
             >
