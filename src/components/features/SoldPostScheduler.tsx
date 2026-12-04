@@ -5,6 +5,7 @@ import { MoveUp, MoveDown, Trash2, Plus, Calendar as CalendarIcon, Clock, Send, 
 import { getProxiedUrl } from "@/lib/imageProxy";
 
 import { useStore, Client } from "@/lib/store-context";
+import { getClientSocialAccounts } from "@/lib/socialAccounts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -67,9 +68,13 @@ export function SoldPostScheduler({ client }: { client: Client }) {
     const [currentPost, setCurrentPost] = useState<GroupedPost | null>(null);
     const [scheduleDate, setScheduleDate] = useState("");
     const [scheduleTime, setScheduleTime] = useState("");
+    const [selectedAccountId, setSelectedAccountId] = useState("");
     const [isScheduling, setIsScheduling] = useState(false);
     const [allScheduledPosts, setAllScheduledPosts] = useState<ScheduledPost[]>([]);
     const [conflicts, setConflicts] = useState<SchedulingConflict[]>([]);
+
+    const regularClientMatch = clients.find(c => c.name.toLowerCase() === client.name.toLowerCase()) || client;
+    const socialAccounts = getClientSocialAccounts(regularClientMatch);
 
     const isVideo = (url: string) => {
         if (!url) return false;
@@ -267,6 +272,7 @@ export function SoldPostScheduler({ client }: { client: Client }) {
         setCurrentPost(post);
         setScheduleDate("");
         setScheduleTime("");
+        setSelectedAccountId(socialAccounts.length === 1 ? socialAccounts[0].id : "");
         setConflicts([]);
         setIsScheduleModalOpen(true);
         
@@ -707,10 +713,21 @@ export function SoldPostScheduler({ client }: { client: Client }) {
 
         const webhookAgendar = "https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/publicacoes-postagens-vendidos-novo";
 
-        const regularClient = clients.find(c => c.name.toLowerCase() === client.name.toLowerCase());
+        const selectedAccount = socialAccounts.length === 1
+            ? socialAccounts[0]
+            : socialAccounts.find(a => a.id === selectedAccountId);
 
-        if (!regularClient || !regularClient.facebookId || !regularClient.instagramId || !regularClient.token) {
-            alert("Não tem todas informações de ids e token necessarias para fazer a publicação.");
+        if (!selectedAccount) {
+            alert(
+                socialAccounts.length > 1
+                    ? "Selecione em qual página (Facebook / Instagram) deseja realizar a publicação."
+                    : "Não tem todas informações de ids e token necessarias para fazer a publicação."
+            );
+            return;
+        }
+
+        if (!selectedAccount.facebookId || !selectedAccount.instagramId || !selectedAccount.token) {
+            alert(`A página "${selectedAccount.nome}" não tem todas informações de Facebook ID, Instagram ID e Token necessárias para fazer a publicação.`);
             return;
         }
 
@@ -767,9 +784,10 @@ export function SoldPostScheduler({ client }: { client: Client }) {
             if (isInstant) {
                 const payload = {
                     client: client.name,
-                    facebook_id: regularClient.facebookId,
-                    instagram_id: regularClient.instagramId,
-                    token: regularClient.token,
+                    facebook_id: selectedAccount.facebookId,
+                    instagram_id: selectedAccount.instagramId,
+                    token: selectedAccount.token,
+                    nome_pagina: selectedAccount.nome,
                     images: sortedImagesList.map(img => img.imagem),
                     video: sortedImagesList.find(img => isVideo(img.imagem))?.imagem,
                     reels_cover: sortedImagesList.find(img => !isVideo(img.imagem))?.imagem,
@@ -796,7 +814,7 @@ export function SoldPostScheduler({ client }: { client: Client }) {
 
                 if (!res.ok) throw new Error("Falha ao enviar para o webhook");
 
-                // Save scheduling details and ensure sequential order index is written to database
+                // Save scheduling details and ensure sequential order index + selected page credentials are written to database
                 for (let i = 0; i < sortedImagesList.length; i++) {
                     const img = sortedImagesList[i];
                     const result = await updateSchedulerRecordAction(img.id as number, {
@@ -806,12 +824,16 @@ export function SoldPostScheduler({ client }: { client: Client }) {
                         webhook_disparado: true,
                         descricao: currentPost.caption,
                         ordem: i,
-                        identificador_veiculo: identificadorVeiculo
+                        identificador_veiculo: identificadorVeiculo,
+                        id_facebook: selectedAccount.facebookId,
+                        id_instagram: selectedAccount.instagramId,
+                        token: selectedAccount.token,
+                        nome_pagina: selectedAccount.nome
                     });
                     if (!result.success) console.error("Error updating image order:", result.error);
                 }
             } else {
-                // Scheduling for later: Update DB details and save sequential order index
+                // Scheduling for later: Update DB details and save sequential order index + selected page credentials
                 for (let i = 0; i < sortedImagesList.length; i++) {
                     const img = sortedImagesList[i];
                     const result = await updateSchedulerRecordAction(img.id as number, {
@@ -821,7 +843,11 @@ export function SoldPostScheduler({ client }: { client: Client }) {
                         webhook_disparado: false,
                         descricao: currentPost.caption,
                         ordem: i,
-                        identificador_veiculo: identificadorVeiculo
+                        identificador_veiculo: identificadorVeiculo,
+                        id_facebook: selectedAccount.facebookId,
+                        id_instagram: selectedAccount.instagramId,
+                        token: selectedAccount.token,
+                        nome_pagina: selectedAccount.nome
                     });
                     if (!result.success) throw new Error(result.error);
                 }
@@ -1217,6 +1243,55 @@ export function SoldPostScheduler({ client }: { client: Client }) {
                             </div>
                         </div>
                     )}
+
+                    {/* Seleção de Página / Conta Social */}
+                    {socialAccounts.length > 1 ? (
+                        <div className="space-y-2 bg-indigo-500/10 border border-indigo-500/30 p-3.5 rounded-lg">
+                            <label className="text-xs font-bold uppercase tracking-wider text-indigo-300 block">
+                                Selecione a Página para Publicar *
+                            </label>
+                            <div className="space-y-1.5">
+                                {socialAccounts.map((acc) => {
+                                    const isSelected = selectedAccountId === acc.id;
+                                    const hasMissingCreds = !acc.facebookId || !acc.instagramId || !acc.token;
+                                    return (
+                                        <button
+                                            key={acc.id}
+                                            type="button"
+                                            onClick={() => setSelectedAccountId(acc.id)}
+                                            className={cn(
+                                                "w-full text-left p-2.5 rounded-md border transition-all flex items-center justify-between gap-2",
+                                                isSelected
+                                                    ? "bg-indigo-600/30 border-indigo-400 text-white shadow-sm"
+                                                    : "bg-black/30 border-white/10 text-gray-300 hover:border-indigo-500/50 hover:bg-black/50"
+                                            )}
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold truncate">{acc.nome}</p>
+                                                <p className="text-[10px] text-gray-400 font-mono truncate mt-0.5">
+                                                    FB: {acc.facebookId || "—"} • IG: {acc.instagramId || "—"}
+                                                </p>
+                                            </div>
+                                            {hasMissingCreds ? (
+                                                <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/30 shrink-0">
+                                                    Incompleta
+                                                </span>
+                                            ) : isSelected ? (
+                                                <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-500 text-white shrink-0">
+                                                    Selecionada
+                                                </span>
+                                            ) : null}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ) : socialAccounts.length === 1 ? (
+                        <div className="bg-white/5 border border-white/10 px-3 py-2 rounded-lg flex items-center justify-between text-xs">
+                            <span className="text-gray-400">Página:</span>
+                            <span className="text-indigo-300 font-semibold truncate ml-2">{socialAccounts[0].nome}</span>
+                        </div>
+                    ) : null}
 
                    <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">

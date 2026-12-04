@@ -10,7 +10,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { uploadFile } from "@/lib/supabase";
 import { Loader2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getNextDivisaoAction } from "@/app/actions/clients";
+import { getNextDivisaoAction, fetchMetaAccountNameAction } from "@/app/actions/clients";
+import { SocialAccount } from "@/lib/socialAccounts";
 import { ClientLayoutsEditor } from "./ClientLayoutsEditor";
 
 export function ClientManager() {
@@ -32,6 +33,9 @@ export function ClientManager() {
     const [facebookId, setFacebookId] = useState("");
     const [instagramId, setInstagramId] = useState("");
     const [token, setToken] = useState("");
+    const [primaryAccountName, setPrimaryAccountName] = useState("");
+    const [extraSocialAccounts, setExtraSocialAccounts] = useState<SocialAccount[]>([]);
+    const [fetchingMetaNameFor, setFetchingMetaNameFor] = useState<string | null>(null);
     const [columns, setColumns] = useState<ColumnDefinition[]>([]);
     const [layouts, setLayouts] = useState<ClientLayout[]>([]);
     const [nextGroupAndSchedule, setNextGroupAndSchedule] = useState<{ divisao_developrs: number; horario_developers: string } | null>(null);
@@ -155,6 +159,8 @@ export function ClientManager() {
         setFacebookId("");
         setInstagramId("");
         setToken("");
+        setPrimaryAccountName("");
+        setExtraSocialAccounts([]);
         setGuideStories("");
         setGuideStoriesSegSab("");
         setGuideStoriesSegunda("");
@@ -200,6 +206,21 @@ export function ClientManager() {
         setFacebookId(client.facebookId || "");
         setInstagramId(client.instagramId || "");
         setToken(client.token || "");
+        const existingSocials = Array.isArray(client.contasSociais) ? client.contasSociais : [];
+        const primarySocialMeta = existingSocials.find(a => a && a.isPrimary);
+        setPrimaryAccountName(primarySocialMeta?.nome || "");
+        setExtraSocialAccounts(
+            existingSocials
+                .filter(a => a && !a.isPrimary)
+                .map((a, idx) => ({
+                    id: a.id || `extra-${Date.now()}-${idx}`,
+                    nome: a.nome || "",
+                    facebookId: a.facebookId || "",
+                    instagramId: a.instagramId || "",
+                    token: a.token || "",
+                    isPrimary: false
+                }))
+        );
         setGuideStories(client.guideStories || "");
         setGuideStoriesSegSab(client.guideStoriesSegSab || "");
         setGuideStoriesSegunda(client.guideStoriesSegunda || "");
@@ -231,10 +252,84 @@ export function ClientManager() {
         setIsModalOpen(true);
     };
 
+    const handleFetchMetaName = async (targetId: string, fbId: string, igId: string, tk: string) => {
+        setFetchingMetaNameFor(targetId);
+        try {
+            const res = await fetchMetaAccountNameAction({
+                facebookId: fbId,
+                instagramId: igId,
+                token: tk
+            });
+            if (res.success && res.name) {
+                if (targetId === "principal") {
+                    setPrimaryAccountName(res.name);
+                } else {
+                    setExtraSocialAccounts(prev =>
+                        prev.map(acc => acc.id === targetId ? { ...acc, nome: res.name! } : acc)
+                    );
+                }
+            } else {
+                alert(res.error || "Não foi possível obter o nome na Meta. Digite manualmente.");
+            }
+        } catch (err: any) {
+            alert("Erro ao consultar Meta: " + err.message);
+        } finally {
+            setFetchingMetaNameFor(null);
+        }
+    };
+
+    const handleAddExtraSocialAccount = () => {
+        setExtraSocialAccounts(prev => [
+            ...prev,
+            {
+                id: crypto.randomUUID(),
+                nome: "",
+                facebookId: "",
+                instagramId: "",
+                token: "",
+                isPrimary: false
+            }
+        ]);
+    };
+
+    const handleUpdateExtraSocialAccount = (id: string, field: keyof SocialAccount, value: string) => {
+        setExtraSocialAccounts(prev =>
+            prev.map(acc => acc.id === id ? { ...acc, [field]: value } : acc)
+        );
+    };
+
+    const handleRemoveExtraSocialAccount = (id: string) => {
+        setExtraSocialAccounts(prev => prev.filter(acc => acc.id !== id));
+    };
+
     const handleSave = async () => {
         if (!name) return alert("Preencha o nome do cliente");
 
         const FIXED_WEBHOOK = "https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens";
+
+        const cleanedExtras = extraSocialAccounts
+            .filter(a => a.nome.trim() || a.facebookId.trim() || a.instagramId.trim() || a.token.trim())
+            .map((a, idx) => ({
+                id: a.id || crypto.randomUUID(),
+                nome: a.nome.trim() || `Página ${idx + 2}`,
+                facebookId: a.facebookId.trim(),
+                instagramId: a.instagramId.trim(),
+                token: a.token.trim(),
+                isPrimary: false
+            }));
+
+        const contasSociaisToSave: SocialAccount[] = [];
+        if (primaryAccountName.trim() || cleanedExtras.length > 0) {
+            contasSociaisToSave.push({
+                id: "principal",
+                nome: primaryAccountName.trim() || `${name.trim()} (Principal)`,
+                facebookId: facebookId.trim(),
+                instagramId: instagramId.trim(),
+                token: token.trim(),
+                isPrimary: true
+            });
+            contasSociaisToSave.push(...cleanedExtras);
+        }
 
         const clientData = {
             name,
@@ -246,6 +341,7 @@ export function ClientManager() {
             facebookId,
             instagramId,
             token,
+            contasSociais: contasSociaisToSave,
             guideStories,
             guideStoriesSegSab,
             guideStoriesSegunda,
@@ -634,30 +730,168 @@ export function ClientManager() {
                                 placeholder="Escreva o prompt padrão para redimensionamento..."
                             />
                         </div>
-                        <div className="space-y-2">
-                            <label className="text-xs uppercase text-muted-foreground font-bold">Facebook ID</label>
-                            <Input
-                                value={facebookId}
-                                onChange={(e) => setFacebookId(e.target.value)}
-                                placeholder="ID da página do Facebook"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-xs uppercase text-muted-foreground font-bold">Instagram ID</label>
-                            <Input
-                                value={instagramId}
-                                onChange={(e) => setInstagramId(e.target.value)}
-                                placeholder="ID da conta do Instagram"
-                            />
-                        </div>
-                        <div className="space-y-2 col-span-2">
-                            <label className="text-xs uppercase text-muted-foreground font-bold">Token de Acesso</label>
-                            <textarea
-                                value={token}
-                                onChange={(e) => setToken(e.target.value)}
-                                className="w-full h-24 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                placeholder="EAAB..."
-                            />
+                        {/* CONTAS SOCIAIS (FACEBOOK / INSTAGRAM) — SUPORTE A MÚLTIPLAS PÁGINAS */}
+                        <div className="col-span-2 space-y-4 rounded-lg border border-indigo-500/20 bg-indigo-500/5 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h4 className="text-sm font-bold text-indigo-300">Contas Sociais (Facebook &amp; Instagram)</h4>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        Configure a página principal e adicione páginas extras se o cliente possuir mais de um perfil.
+                                    </p>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleAddExtraSocialAccount}
+                                    className="border-indigo-500/40 text-indigo-200 hover:bg-indigo-500/20 h-8 text-xs"
+                                >
+                                    <Plus className="w-3.5 h-3.5 mr-1.5" />
+                                    Adicionar Outra Página
+                                </Button>
+                            </div>
+
+                            {/* Página Principal */}
+                            <div className="rounded-md border border-slate-700/80 bg-slate-950/60 p-3.5 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                        Página Principal
+                                    </span>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        disabled={fetchingMetaNameFor === "principal" || !token.trim() || (!facebookId.trim() && !instagramId.trim())}
+                                        onClick={() => handleFetchMetaName("principal", facebookId, instagramId, token)}
+                                        className="h-7 text-[11px] text-indigo-300 hover:text-white hover:bg-indigo-500/20"
+                                        title="Consulta automaticamente o nome da página na API da Meta usando o ID e Token"
+                                    >
+                                        {fetchingMetaNameFor === "principal" ? (
+                                            <><Loader2 className="w-3 h-3 animate-spin mr-1.5" /> Buscando nome...</>
+                                        ) : (
+                                            <><Search className="w-3 h-3 mr-1.5" /> Buscar nome na Meta</>
+                                        )}
+                                    </Button>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-xs uppercase text-muted-foreground font-bold">
+                                        Nome da Página <span className="text-[10px] font-normal normal-case text-slate-400">(como aparece para o designer no Agendar)</span>
+                                    </label>
+                                    <Input
+                                        value={primaryAccountName}
+                                        onChange={(e) => setPrimaryAccountName(e.target.value)}
+                                        placeholder={name ? `Ex: ${name} - Matriz (@usuario)` : "Ex: Loja 1 / Matriz (@usuario)"}
+                                    />
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs uppercase text-muted-foreground font-bold">Facebook ID</label>
+                                        <Input
+                                            value={facebookId}
+                                            onChange={(e) => setFacebookId(e.target.value)}
+                                            placeholder="ID da página do Facebook"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs uppercase text-muted-foreground font-bold">Instagram ID</label>
+                                        <Input
+                                            value={instagramId}
+                                            onChange={(e) => setInstagramId(e.target.value)}
+                                            placeholder="ID da conta do Instagram"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-xs uppercase text-muted-foreground font-bold">Token de Acesso</label>
+                                    <textarea
+                                        value={token}
+                                        onChange={(e) => setToken(e.target.value)}
+                                        className="w-full h-20 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                        placeholder="EAAB..."
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Páginas Adicionais */}
+                            {extraSocialAccounts.map((acc, idx) => (
+                                <div key={acc.id} className="rounded-md border border-purple-500/30 bg-slate-950/60 p-3.5 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                                            Página Adicional #{idx + 2}
+                                        </span>
+                                        <div className="flex items-center gap-1.5">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                disabled={fetchingMetaNameFor === acc.id || !acc.token.trim() || (!acc.facebookId.trim() && !acc.instagramId.trim())}
+                                                onClick={() => handleFetchMetaName(acc.id, acc.facebookId, acc.instagramId, acc.token)}
+                                                className="h-7 text-[11px] text-purple-300 hover:text-white hover:bg-purple-500/20"
+                                                title="Consulta automaticamente o nome da página na API da Meta usando o ID e Token"
+                                            >
+                                                {fetchingMetaNameFor === acc.id ? (
+                                                    <><Loader2 className="w-3 h-3 animate-spin mr-1.5" /> Buscando nome...</>
+                                                ) : (
+                                                    <><Search className="w-3 h-3 mr-1.5" /> Buscar nome na Meta</>
+                                                )}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() => handleRemoveExtraSocialAccount(acc.id)}
+                                                className="h-7 px-2 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                                title="Remover página adicional"
+                                            >
+                                                <Trash className="w-3.5 h-3.5" />
+                                            </Button>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs uppercase text-muted-foreground font-bold">
+                                            Nome da Página <span className="text-[10px] font-normal normal-case text-slate-400">(identificação visível no Agendar)</span>
+                                        </label>
+                                        <Input
+                                            value={acc.nome}
+                                            onChange={(e) => handleUpdateExtraSocialAccount(acc.id, "nome", e.target.value)}
+                                            placeholder={`Ex: Filial / Unidade ${idx + 2} (@usuario)`}
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs uppercase text-muted-foreground font-bold">Facebook ID</label>
+                                            <Input
+                                                value={acc.facebookId}
+                                                onChange={(e) => handleUpdateExtraSocialAccount(acc.id, "facebookId", e.target.value)}
+                                                placeholder="ID da página do Facebook"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs uppercase text-muted-foreground font-bold">Instagram ID</label>
+                                            <Input
+                                                value={acc.instagramId}
+                                                onChange={(e) => handleUpdateExtraSocialAccount(acc.id, "instagramId", e.target.value)}
+                                                placeholder="ID da conta do Instagram"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs uppercase text-muted-foreground font-bold">Token de Acesso</label>
+                                        <textarea
+                                            value={acc.token}
+                                            onChange={(e) => handleUpdateExtraSocialAccount(acc.id, "token", e.target.value)}
+                                            className="w-full h-20 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                            placeholder="EAAB..."
+                                        />
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                         {/* LINHA 1: GUIAS (Guia Stories e Guia Feed) */}
                         <div className="space-y-2">

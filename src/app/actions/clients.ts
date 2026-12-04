@@ -59,6 +59,7 @@ export async function addClientAction(data: any) {
         id_facebook: data.facebookId,
         id_instagram: data.instagramId,
         token: data.token,
+        contas_sociais: data.contasSociais || [],
         json_feed: data.jsonFeed,
         json_stories: data.jsonStories,
         divisao_developrs: nextDivisao,
@@ -116,6 +117,7 @@ export async function updateClientAction(id: string, updates: any) {
     if (updates.facebookId !== undefined) dbUpdates.id_facebook = updates.facebookId;
     if (updates.instagramId !== undefined) dbUpdates.id_instagram = updates.instagramId;
     if (updates.token !== undefined) dbUpdates.token = updates.token;
+    if (updates.contasSociais !== undefined) dbUpdates.contas_sociais = updates.contasSociais;
     if (updates.jsonFeed !== undefined) dbUpdates.json_feed = updates.jsonFeed;
     if (updates.jsonStories !== undefined) dbUpdates.json_stories = updates.jsonStories;
     if (updates.guideStories !== undefined) dbUpdates.guide_stories = updates.guideStories;
@@ -343,5 +345,72 @@ export async function updateConfiguracoesGeraisAction(config: any) {
     } catch (error: any) {
         console.error('Update config error:', error);
         return { success: false, error: error.message };
+    }
+}
+
+export async function fetchMetaAccountNameAction(params: {
+    facebookId?: string;
+    instagramId?: string;
+    token?: string;
+}) {
+    try {
+        const token = (params.token || "").trim();
+        const fbId = (params.facebookId || "").trim();
+        const igId = (params.instagramId || "").trim();
+
+        if (!token) {
+            return { success: false, error: "Informe o Token de Acesso para consultar o nome na Meta." };
+        }
+        if (!fbId && !igId) {
+            return { success: false, error: "Informe o Facebook ID ou Instagram ID para consultar." };
+        }
+
+        let fbName = "";
+        let igUsername = "";
+        let lastErr = "";
+
+        if (fbId) {
+            try {
+                const res = await fetch(
+                    `https://graph.facebook.com/v21.0/${encodeURIComponent(fbId)}?fields=name&access_token=${encodeURIComponent(token)}`,
+                    { cache: "no-store" }
+                );
+                const data = await res.json();
+                if (data?.name) fbName = String(data.name).trim();
+                else if (data?.error?.message) lastErr = data.error.message;
+            } catch (e: any) {
+                lastErr = e.message;
+            }
+        }
+
+        if (igId) {
+            try {
+                const res = await fetch(
+                    `https://graph.facebook.com/v21.0/${encodeURIComponent(igId)}?fields=username,name&access_token=${encodeURIComponent(token)}`,
+                    { cache: "no-store" }
+                );
+                const data = await res.json();
+                if (data?.username) igUsername = `@${String(data.username).trim()}`;
+                else if (data?.name) igUsername = String(data.name).trim();
+                else if (data?.error?.message && !lastErr) lastErr = data.error.message;
+            } catch (e: any) {
+                if (!lastErr) lastErr = e.message;
+            }
+        }
+
+        const combined = fbName && igUsername
+            ? `${fbName} (${igUsername})`
+            : (fbName || igUsername);
+
+        if (!combined) {
+            return {
+                success: false,
+                error: lastErr || "Não foi possível obter o nome da página pela API da Meta. Digite o nome manualmente."
+            };
+        }
+
+        return { success: true, name: combined, fbName, igUsername };
+    } catch (error: any) {
+        return { success: false, error: error.message || "Erro ao consultar API da Meta." };
     }
 }

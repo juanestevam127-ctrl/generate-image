@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { verifyLoginAction, loadInitialDataAction } from "@/app/actions";
+import { SocialAccount } from "@/lib/socialAccounts";
 import { 
     addClientAction, 
     updateClientAction, 
@@ -81,6 +82,7 @@ export interface Client {
     facebookId?: string;
     instagramId?: string;
     token?: string;
+    contasSociais?: SocialAccount[];
     jsonFeed?: string;
     jsonStories?: string;
     divisao_developrs?: number;
@@ -210,6 +212,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                     facebookId: c.id_facebook,
                     instagramId: c.id_instagram,
                     token: c.token,
+                    contasSociais: Array.isArray(c.contas_sociais)
+                        ? c.contas_sociais
+                        : (typeof c.contas_sociais === "string" ? (() => { try { return JSON.parse(c.contas_sociais); } catch { return []; } })() : []),
                     divisao_developrs: c.divisao_developrs,
                     horario_developers: c.horario_developers,
                     guideStories: c.guide_stories,
@@ -387,6 +392,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             facebookId: result.data.id_facebook,
             instagramId: result.data.id_instagram,
             token: result.data.token,
+            contasSociais: Array.isArray(result.data.contas_sociais)
+                ? result.data.contas_sociais
+                : (typeof result.data.contas_sociais === "string" ? (() => { try { return JSON.parse(result.data.contas_sociais); } catch { return []; } })() : []),
             divisao_developrs: result.data.divisao_developrs,
             horario_developers: result.data.horario_developers,
             guideStories: result.data.guide_stories,
