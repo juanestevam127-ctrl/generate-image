@@ -32,6 +32,10 @@ interface PostImage {
     veiculo_gerado: string | null;
     data_agendamento: string | null;
     ordem: number;
+    id_facebook?: string | null;
+    id_instagram?: string | null;
+    token?: string | null;
+    nome_pagina?: string | null;
 }
 
 interface GroupedScheduledPost {
@@ -44,6 +48,10 @@ interface GroupedScheduledPost {
     postType: string;
     publicado: boolean;
     publicado_instagram: boolean;
+    id_facebook?: string | null;
+    id_instagram?: string | null;
+    token?: string | null;
+    nome_pagina?: string | null;
 }
 
 export function ScheduledPanel({ client, isSold = false }: { client: Client; isSold?: boolean }) {
@@ -109,8 +117,16 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
                                 : "IMAGEM"),
                         publicado: img.publicado || false,
                         publicado_instagram: img.publicado_instagram || false,
+                        id_facebook: img.id_facebook || null,
+                        id_instagram: img.id_instagram || null,
+                        token: img.token || null,
+                        nome_pagina: img.nome_pagina || null,
                     };
                 }
+                if (img.id_facebook && !groups[key].id_facebook) groups[key].id_facebook = img.id_facebook;
+                if (img.id_instagram && !groups[key].id_instagram) groups[key].id_instagram = img.id_instagram;
+                if (img.token && !groups[key].token) groups[key].token = img.token;
+                if (img.nome_pagina && !groups[key].nome_pagina) groups[key].nome_pagina = img.nome_pagina;
                 groups[key].images.push(img);
             });
 
@@ -211,9 +227,19 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
             setIsEditModalOpen(false);
 
             const selectedIds = editingPost.images.map(img => img.id);
+            const regularClient = clients.find(c => c.name.toLowerCase() === client.name.toLowerCase()) || client;
+            const fbId = editingPost.id_facebook || regularClient?.facebookId || client.facebookId || null;
+            const igId = editingPost.id_instagram || regularClient?.instagramId || client.instagramId || null;
+            const tk = editingPost.token || regularClient?.token || client.token || null;
+            const pag = editingPost.nome_pagina || `${client.name} (Principal)`;
+
             const result = await updateSchedulerRecordAction(selectedIds, { 
                 data_agendamento: scheduledDateTime.toISOString(),
-                webhook_disparado: false
+                webhook_disparado: false,
+                ...(fbId ? { id_facebook: fbId } : {}),
+                ...(igId ? { id_instagram: igId } : {}),
+                ...(tk ? { token: tk } : {}),
+                ...(pag ? { nome_pagina: pag } : {})
             });
 
             if (!result.success) throw new Error(result.error);
@@ -239,24 +265,14 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
             ? "https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/publicacoes-postagens-vendidos-novo"
             : "https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/publicacoes-postagens-novo";
 
-        // For sold posts, credentials (facebookId/instagramId/token) must be looked up
-        // from the regular clients list (Gerenciar Imagens), NOT from the sold client.
-        let facebookId: string | undefined;
-        let instagramId: string | undefined;
-        let token: string | undefined;
-
-        if (isPostSold) {
-            const regularClient = clients.find(
-                (c) => c.name.toLowerCase() === client.name.toLowerCase()
-            );
-            facebookId = regularClient?.facebookId;
-            instagramId = regularClient?.instagramId;
-            token = regularClient?.token;
-        } else {
-            facebookId = client.facebookId;
-            instagramId = client.instagramId;
-            token = client.token;
-        }
+        // Prioriza credenciais já salvas na própria postagem (suporte a múltiplas páginas); fallback para conta principal do cliente
+        const regularClient = clients.find(
+            (c) => c.name.toLowerCase() === client.name.toLowerCase()
+        );
+        const facebookId = post.id_facebook || (isPostSold ? regularClient?.facebookId : client.facebookId) || regularClient?.facebookId;
+        const instagramId = post.id_instagram || (isPostSold ? regularClient?.instagramId : client.instagramId) || regularClient?.instagramId;
+        const token = post.token || (isPostSold ? regularClient?.token : client.token) || regularClient?.token;
+        const nomePagina = post.nome_pagina || `${client.name} (Principal)`;
 
         if (!facebookId || !instagramId || !token) {
             alert("Não tem todas informações de ids e token necessarias para fazer a publicação. Configure-as no Gerenciar Imagens.");
@@ -271,7 +287,10 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
                 client: client.name,
                 facebook_id: facebookId,
                 instagram_id: instagramId,
+                id_facebook: facebookId,
+                id_instagram: instagramId,
                 token: token,
+                nome_pagina: nomePagina,
                 images: post.images.map(img => img.imagem),
                 video: post.images.find(img => checkIsVideo(img.imagem))?.imagem,
                 reels_cover: post.images.find(img => !checkIsVideo(img.imagem))?.imagem,
@@ -303,7 +322,11 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
             await updateSchedulerRecordAction(selectedIds, { 
                 publicado: false, // Reset so webhook logic can update it
                 publicado_instagram: false,
-                webhook_disparado: true
+                webhook_disparado: true,
+                id_facebook: facebookId,
+                id_instagram: instagramId,
+                token: token,
+                nome_pagina: nomePagina
             });
 
             alert("Webhook enviado com sucesso para tentar a postagem novamente!");

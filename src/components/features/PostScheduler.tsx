@@ -369,6 +369,7 @@ export function PostScheduler({ client }: { client: Client }) {
 
                 const nextOrder = customOrder !== undefined ? customOrder : post.images.length;
 
+                const singleAccount = socialAccounts.length === 1 ? socialAccounts[0] : null;
                 const result = await insertSchedulerPostAction([{
                     nome_empresa: client.name,
                     imagem: publicUrl,
@@ -379,7 +380,13 @@ export function PostScheduler({ client }: { client: Client }) {
                     adicionado_manualmente: true,
                     ordem: nextOrder,
                     layout_id: post.layout_id || null,
-                    layout_nome: post.layout_nome || null
+                    layout_nome: post.layout_nome || null,
+                    ...(singleAccount ? {
+                        id_facebook: singleAccount.facebookId,
+                        id_instagram: singleAccount.instagramId,
+                        token: singleAccount.token,
+                        nome_pagina: singleAccount.nome
+                    } : {})
                 }]);
 
                 if (!result.success) throw new Error(result.error);
@@ -426,6 +433,7 @@ export function PostScheduler({ client }: { client: Client }) {
             const publicUrl = await uploadImage(imageBase64, 'temp-files');
             if (publicUrl) {
                 const nextOrder = post.images.length;
+                const singleAccount = socialAccounts.length === 1 ? socialAccounts[0] : null;
                 const result = await insertSchedulerPostAction([{
                     nome_empresa: client.name,
                     imagem: publicUrl,
@@ -436,7 +444,13 @@ export function PostScheduler({ client }: { client: Client }) {
                     adicionado_manualmente: true,
                     ordem: nextOrder,
                     layout_id: post.layout_id || null,
-                    layout_nome: post.layout_nome || null
+                    layout_nome: post.layout_nome || null,
+                    ...(singleAccount ? {
+                        id_facebook: singleAccount.facebookId,
+                        id_instagram: singleAccount.instagramId,
+                        token: singleAccount.token,
+                        nome_pagina: singleAccount.nome
+                    } : {})
                 }]);
 
                 if (!result.success) throw new Error(result.error);
@@ -543,6 +557,7 @@ export function PostScheduler({ client }: { client: Client }) {
             if (publicUrl) {
                 const nextOrder = post.images.length;
 
+                const singleAccount = socialAccounts.length === 1 ? socialAccounts[0] : null;
                 const result = await insertSchedulerPostAction([{
                     nome_empresa: client.name,
                     imagem: publicUrl,
@@ -553,7 +568,13 @@ export function PostScheduler({ client }: { client: Client }) {
                     adicionado_manualmente: true,
                     ordem: nextOrder,
                     layout_id: post.layout_id || null,
-                    layout_nome: post.layout_nome || null
+                    layout_nome: post.layout_nome || null,
+                    ...(singleAccount ? {
+                        id_facebook: singleAccount.facebookId,
+                        id_instagram: singleAccount.instagramId,
+                        token: singleAccount.token,
+                        nome_pagina: singleAccount.nome
+                    } : {})
                 }]);
 
                 if (!result.success) throw new Error(result.error);
@@ -790,6 +811,8 @@ export function PostScheduler({ client }: { client: Client }) {
                     client: client.name,
                     facebook_id: selectedAccount.facebookId,
                     instagram_id: selectedAccount.instagramId,
+                    id_facebook: selectedAccount.facebookId,
+                    id_instagram: selectedAccount.instagramId,
                     token: selectedAccount.token,
                     nome_pagina: selectedAccount.nome,
                     images: sortedImagesList.map(img => img.imagem),

@@ -786,6 +786,8 @@ export function SoldPostScheduler({ client }: { client: Client }) {
                     client: client.name,
                     facebook_id: selectedAccount.facebookId,
                     instagram_id: selectedAccount.instagramId,
+                    id_facebook: selectedAccount.facebookId,
+                    id_instagram: selectedAccount.instagramId,
                     token: selectedAccount.token,
                     nome_pagina: selectedAccount.nome,
                     images: sortedImagesList.map(img => img.imagem),
