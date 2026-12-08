@@ -807,6 +807,26 @@ export function PostScheduler({ client }: { client: Client }) {
             const identificadorVeiculo = await getOrCreateIdentificadorAction(imageIds);
 
             if (isInstant) {
+                // 1. Salva data_agendamento, ordem e credenciais ANTES do webhook
+                // Evita condição de corrida onde o update pós-webhook sobrescrevia publicado=true do n8n ou deixava data_agendamento nula
+                for (let i = 0; i < sortedImagesList.length; i++) {
+                    const img = sortedImagesList[i];
+                    const result = await updateSchedulerRecordAction(img.id as number, {
+                        data_agendamento: scheduledDateTime.toISOString(),
+                        publicado: false,
+                        publicado_instagram: false,
+                        webhook_disparado: true,
+                        descricao: currentPost.caption,
+                        ordem: i,
+                        identificador_veiculo: identificadorVeiculo,
+                        id_facebook: selectedAccount.facebookId,
+                        id_instagram: selectedAccount.instagramId,
+                        token: selectedAccount.token,
+                        nome_pagina: selectedAccount.nome
+                    });
+                    if (!result.success) console.error("Error updating image order:", result.error);
+                }
+
                 const payload = {
                     client: client.name,
                     facebook_id: selectedAccount.facebookId,
@@ -839,25 +859,10 @@ export function PostScheduler({ client }: { client: Client }) {
                     })
                 });
 
-                if (!res.ok) throw new Error("Falha ao enviar para o webhook");
-
-                // Save scheduling details and ensure sequential order index + selected page credentials are written to database
-                for (let i = 0; i < sortedImagesList.length; i++) {
-                    const img = sortedImagesList[i];
-                    const result = await updateSchedulerRecordAction(img.id as number, {
-                        data_agendamento: scheduledDateTime.toISOString(),
-                        publicado: false,
-                        publicado_instagram: false,
-                        webhook_disparado: true,
-                        descricao: currentPost.caption,
-                        ordem: i,
-                        identificador_veiculo: identificadorVeiculo,
-                        id_facebook: selectedAccount.facebookId,
-                        id_instagram: selectedAccount.instagramId,
-                        token: selectedAccount.token,
-                        nome_pagina: selectedAccount.nome
-                    });
-                    if (!result.success) console.error("Error updating image order:", result.error);
+                if (!res.ok) {
+                    // Reverte webhook_disparado se o envio falhou
+                    await updateSchedulerRecordAction(imageIds, { webhook_disparado: false });
+                    throw new Error("Falha ao enviar para o webhook");
                 }
             } else {
                 // Scheduling for later: Update DB details and save sequential order index + selected page credentials

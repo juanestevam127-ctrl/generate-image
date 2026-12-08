@@ -32,6 +32,9 @@ interface PostImage {
     veiculo_gerado: string | null;
     data_agendamento: string | null;
     ordem: number;
+    identificador_veiculo?: string | null;
+    UpdatedAt?: string | null;
+    _effective_date?: string | null;
     id_facebook?: string | null;
     id_instagram?: string | null;
     token?: string | null;
@@ -93,12 +96,17 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
             const groups: Record<string, GroupedScheduledPost> = {};
 
             filteredImages.forEach(img => {
-                if (!img.data_agendamento) return;
+                const effectiveDate = img.data_agendamento || img._effective_date || (img.UpdatedAt ? String(img.UpdatedAt).replace(" ", "T") : img.created_at);
+                if (!effectiveDate) return;
                 
                 const vehicle = img.veiculo_gerado || "Sem Veículo";
                 const formatStr = img.formato || "FEED";
-                // Group key based on time and vehicle and format
-                const key = `${img.data_agendamento}-${vehicle}-${formatStr}`;
+                // Quando data_agendamento foi zerada externamente, agrupa por identificador_veiculo (ou minuto) para manter vídeo + capa juntos
+                const key = img.data_agendamento
+                    ? `${img.data_agendamento}-${vehicle}-${formatStr}`
+                    : (img.identificador_veiculo
+                        ? `IDV-${img.identificador_veiculo}-${formatStr}`
+                        : `${String(effectiveDate).slice(0, 16)}-${vehicle}-${formatStr}`);
 
                 const cleanCaption = img.descricao || "";
 
@@ -107,13 +115,13 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
                         id: key,
                         veiculo_gerado: vehicle,
                         formato: formatStr,
-                        data_agendamento: img.data_agendamento,
+                        data_agendamento: effectiveDate,
                         images: [],
                         caption: cleanCaption,
                         postType: formatStr === "REELS" || formatStr === "VENDIDO REELS" 
                             ? "REELS"
                             : (formatStr.includes("FEED")
-                                ? (filteredImages.filter(i => i.veiculo_gerado === vehicle && i.formato === formatStr && i.data_agendamento === img.data_agendamento).length > 1 ? "CARROSSEL" : "ESTATICA")
+                                ? "ESTATICA"
                                 : "IMAGEM"),
                         publicado: img.publicado || false,
                         publicado_instagram: img.publicado_instagram || false,
@@ -123,11 +131,21 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
                         nome_pagina: img.nome_pagina || null,
                     };
                 }
+                if (img.publicado) groups[key].publicado = true;
+                if (img.publicado_instagram) groups[key].publicado_instagram = true;
                 if (img.id_facebook && !groups[key].id_facebook) groups[key].id_facebook = img.id_facebook;
                 if (img.id_instagram && !groups[key].id_instagram) groups[key].id_instagram = img.id_instagram;
                 if (img.token && !groups[key].token) groups[key].token = img.token;
                 if (img.nome_pagina && !groups[key].nome_pagina) groups[key].nome_pagina = img.nome_pagina;
                 groups[key].images.push(img);
+            });
+
+            // Ajusta postType para CARROSSEL se houver múltiplas imagens em FEED e ordena slides
+            Object.values(groups).forEach(g => {
+                g.images.sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+                if (g.formato.includes("FEED") && g.postType !== "REELS" && g.images.length > 1) {
+                    g.postType = "CARROSSEL";
+                }
             });
 
             setGroupedPosts(Object.values(groups).sort((a, b) => new Date(b.data_agendamento).getTime() - new Date(a.data_agendamento).getTime()));
@@ -282,6 +300,21 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
         setActionLoading(post.id);
         try {
             const scheduledDateTime = new Date(); // Post NOW
+            const selectedIds = post.images.map(img => img.id);
+            const identificadorVeiculo = await getOrCreateIdentificadorAction(post.images.map((img: any) => img.id).filter(Boolean));
+
+            // 1. Grava no banco ANTES do webhook para evitar sobrescrever publicado=true após o n8n concluir
+            await updateSchedulerRecordAction(selectedIds, {
+                data_agendamento: scheduledDateTime.toISOString(),
+                publicado: false,
+                publicado_instagram: false,
+                webhook_disparado: true,
+                identificador_veiculo: identificadorVeiculo,
+                id_facebook: facebookId,
+                id_instagram: instagramId,
+                token: token,
+                nome_pagina: nomePagina
+            });
 
             const payload = {
                 client: client.name,
@@ -303,7 +336,7 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
                 timezone_offset: scheduledDateTime.getTimezoneOffset(),
                 is_carousel: post.postType === "CARROSSEL",
                 veiculo_gerado: post.veiculo_gerado,
-                identificador_veiculo: await getOrCreateIdentificadorAction(post.images.map((img: any) => img.id).filter(Boolean))
+                identificador_veiculo: identificadorVeiculo
             };
 
             const res = await fetch("/api/proxy-webhook", {
@@ -315,19 +348,10 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
                 })
             });
 
-            if (!res.ok) throw new Error("Falha ao enviar para o webhook");
-
-            const selectedIds = post.images.map(img => img.id);
-
-            await updateSchedulerRecordAction(selectedIds, { 
-                publicado: false, // Reset so webhook logic can update it
-                publicado_instagram: false,
-                webhook_disparado: true,
-                id_facebook: facebookId,
-                id_instagram: instagramId,
-                token: token,
-                nome_pagina: nomePagina
-            });
+            if (!res.ok) {
+                await updateSchedulerRecordAction(selectedIds, { webhook_disparado: false });
+                throw new Error("Falha ao enviar para o webhook");
+            }
 
             alert("Webhook enviado com sucesso para tentar a postagem novamente!");
             fetchPosts(); // Refresh list to update status

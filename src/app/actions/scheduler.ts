@@ -1,6 +1,7 @@
 "use server";
 
 import { supabase } from "@/lib/supabase";
+import { NOCO_URL, NOCO_TOKEN, NOCO_TABLES } from "@/lib/nocoClient";
 
 export async function fetchSchedulerImagesAction(clientName: string, isSold?: boolean) {
     try {
@@ -175,25 +176,48 @@ export async function fetchGlobalScheduledPostsAction(selectedDate?: string) {
 
 export async function fetchScheduledPanelPostsAction(clientName: string, isSold?: boolean) {
     try {
-        let query = supabase
-            .from("publicacoes_design_online")
-            .select("*")
-            .eq("nome_empresa", clientName)
-            .not("data_agendamento", "is", null);
+        // Inclui tanto postagens com data_agendamento preenchida quanto postagens já publicadas/disparadas
+        // cuja data_agendamento tenha sido limpa por alguma automação externa (ex: fluxo de Reels no n8n)
+        const tableId = NOCO_TABLES["publicacoes_design_online"] || "mxjcuwmj3nto8b4";
+        const statusOr = "((data_agendamento,isnot,null)~or(publicado,eq,true)~or(publicado_instagram,eq,true)~or(webhook_disparado,eq,true))";
+        let whereClause = `(nome_empresa,eq,${clientName})~and${statusOr}`;
 
         if (isSold === true) {
-            query = query.ilike("formato", "VENDIDO %");
+            whereClause += `~and(formato,like,VENDIDO *)`;
         } else if (isSold === false) {
-            query = query.not("formato", "ilike", "VENDIDO %");
+            whereClause += `~and(formato,nlike,VENDIDO *)`;
         }
-        // If isSold is undefined, fetch all scheduled posts for that client (both normal, de/por and sold)
 
-        const { data, error } = await query
-            .order("data_agendamento", { ascending: false })
-            .order("ordem", { ascending: true });
+        const params = new URLSearchParams();
+        params.append("where", whereClause);
+        params.append("sort", "-UpdatedAt,-id");
+        params.append("limit", "1000");
 
-        if (error) throw error;
-        return { success: true, data: data || [] };
+        const res = await fetch(`${NOCO_URL}/api/v2/tables/${tableId}/records?${params.toString()}`, {
+            headers: {
+                "xc-token": NOCO_TOKEN,
+                "Content-Type": "application/json"
+            },
+            cache: "no-store"
+        });
+
+        if (!res.ok) {
+            throw new Error(`Falha ao consultar NocoDB (${res.status}): ${await res.text()}`);
+        }
+
+        const json = await res.json();
+        const rows = (json.list || []).map((item: any) => {
+            const fallbackDate = item.UpdatedAt
+                ? String(item.UpdatedAt).replace(" ", "T")
+                : (item.created_at || item.CreatedAt || new Date().toISOString());
+            return {
+                ...item,
+                created_at: item.created_at || (item.CreatedAt ? String(item.CreatedAt).replace(" ", "T") : new Date().toISOString()),
+                _effective_date: item.data_agendamento || fallbackDate
+            };
+        });
+
+        return { success: true, data: rows };
     } catch (error: any) {
         console.error("fetchScheduledPanelPostsAction Error:", error);
         return { success: false, error: error.message };
