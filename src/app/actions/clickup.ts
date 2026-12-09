@@ -338,13 +338,70 @@ export async function findClickupTaskForVehicleAction(clienteId: string, veiculo
 
         if (!veiculos || veiculos.length === 0) return { success: false, error: 'No tasks found' };
 
-        const veiculoFormatado = String(veiculoGerado).trim().toUpperCase();
+        const veiculoFormatado = String(veiculoGerado).trim().toUpperCase().replace(/\s+/g, ' ');
 
-        // 1. Prioridade: Casamento pelo campo específico de nome/modelo do veículo
-        const exactFieldMatch = (veiculos as any[]).find((v: any) => {
+        const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+        const extractVehicleFields = (v: any) => {
             const d = v.dados || {};
-            const nomeField = d['Nome do Veiculo'] || d['nome'] || d['veiculo'] || d['modelo'] || d['Título'] || '';
-            const nomeUpper = String(nomeField).trim().toUpperCase();
+            const nomeField =
+                d['Nome do Veiculo'] ||
+                d['Nome do Veículo'] ||
+                d['nome'] ||
+                d['veiculo'] ||
+                d['veículo'] ||
+                d['modelo'] ||
+                d['Título'] ||
+                '';
+            const anoField = d['Ano'] || d['ano'] || d['Ano Modelo'] || '';
+            const corField = d['Cor'] || d['cor'] || '';
+            const marcaField = d['Marca'] || d['marca'] || '';
+
+            const nomeUpper = String(nomeField).trim().toUpperCase().replace(/\s+/g, ' ');
+            const anoUpper = String(anoField).trim().toUpperCase().replace(/\s+/g, ' ');
+            const corUpper = String(corField).trim().toUpperCase().replace(/\s+/g, ' ');
+            const marcaUpper = String(marcaField).trim().toUpperCase().replace(/\s+/g, ' ');
+
+            const candidates = [
+                [nomeUpper, anoUpper, corUpper].filter(Boolean).join(' '),
+                [nomeUpper, anoUpper].filter(Boolean).join(' '),
+                [marcaUpper, nomeUpper, anoUpper, corUpper].filter(Boolean).join(' '),
+                [marcaUpper, nomeUpper, anoUpper].filter(Boolean).join(' '),
+                [marcaUpper, nomeUpper].filter(Boolean).join(' '),
+                nomeUpper
+            ].filter(Boolean);
+
+            return { nomeUpper, anoUpper, corUpper, marcaUpper, candidates };
+        };
+
+        // 1. Prioridade máxima: correspondência exata com o nome composto (ex: "R3 2022", "CIVIC 2020 PRETO", etc.)
+        const exactComposedMatch = (veiculos as any[]).find((v: any) => {
+            const { candidates } = extractVehicleFields(v);
+            return candidates.some(c => c === veiculoFormatado);
+        });
+        if (exactComposedMatch) return { success: true, clickupTaskId: exactComposedMatch.clickupTaskId };
+
+        // 2. Prioridade: correspondência por palavra inteira do nome do veículo (suporta nomes curtos de 2+ chars como R3, KA, UP, C3, X1, Q3)
+        // Preferindo quando o ano também bate (caso o cliente tenha 2 veículos iguais de anos diferentes)
+        const wordMatches = (veiculos as any[]).filter((v: any) => {
+            const { nomeUpper } = extractVehicleFields(v);
+            if (nomeUpper.length < 2) return false;
+            const regex = new RegExp(`(^|[^A-Z0-9])${escapeRegex(nomeUpper)}([^A-Z0-9]|$)`);
+            return regex.test(veiculoFormatado);
+        });
+
+        if (wordMatches.length > 0) {
+            const withYearMatch = wordMatches.find((v: any) => {
+                const { anoUpper } = extractVehicleFields(v);
+                return anoUpper.length >= 4 && veiculoFormatado.includes(anoUpper);
+            });
+            const chosen = withYearMatch || wordMatches[0];
+            return { success: true, clickupTaskId: chosen.clickupTaskId };
+        }
+
+        // 3. Prioridade: Casamento por substring pelo campo específico de nome/modelo do veículo (>= 3 chars)
+        const exactFieldMatch = (veiculos as any[]).find((v: any) => {
+            const { nomeUpper } = extractVehicleFields(v);
             if (nomeUpper.length >= 3 && (veiculoFormatado.includes(nomeUpper) || nomeUpper.includes(veiculoFormatado))) {
                 return true;
             }
@@ -353,7 +410,7 @@ export async function findClickupTaskForVehicleAction(clienteId: string, veiculo
 
         if (exactFieldMatch) return { success: true, clickupTaskId: exactFieldMatch.clickupTaskId };
 
-        // 2. Fallback: Qualquer valor com tamanho > 3 que seja relevante (excluindo anos e cores pequenas)
+        // 4. Fallback: Qualquer valor com tamanho > 3 que seja relevante (excluindo anos e cores pequenas)
         const match = (veiculos as any[]).find((v: any) => {
             const values = Object.values(v.dados || {}).map(val => String(val).trim().toUpperCase());
             return values.some(val => val.length > 3 && !/^\d{4}$/.test(val) && (veiculoFormatado.includes(val) || val.includes(veiculoFormatado)));
