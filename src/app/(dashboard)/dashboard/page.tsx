@@ -878,7 +878,7 @@ export default function DashboardPage() {
                                         >
                                             <option value="" disabled>-- Escolha uma empresa --</option>
                                             {[...clients]
-                                                .filter(c => viewMode === 'importacao' ? !!c.clickupTarefaId : c.clienteAtivo !== false)
+                                                .filter(c => c.clienteAtivo !== false && (viewMode === 'importacao' ? !!c.clickupTarefaId : true))
                                                 .sort((a, b) => a.name.localeCompare(b.name))
                                                 .map(c => (
                                                     <option key={c.id} value={c.id}>{c.name}</option>

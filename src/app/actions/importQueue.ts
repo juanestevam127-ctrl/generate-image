@@ -29,10 +29,10 @@ export async function fetchImportQueueAction() {
             }
         }
 
-        // 1.5 Fetch all clients to map clickup ID to supabase UUID
+        // 1.5 Fetch all clients to map clickup ID to supabase UUID (e checar se está ativo)
         const { data: clientsDb, error: cError } = await supabase
             .from("clientes")
-            .select("id, clickup_tarefa_id, name");
+            .select("id, clickup_tarefa_id, name, cliente_ativo");
 
         if (cError) throw cError;
 
@@ -129,6 +129,13 @@ export async function fetchImportQueueAction() {
             
             // Só exibe na fila se o veículo tiver sido cadastrado no sistema (Veículos ou Estoque API)
             if (!veiculoDb) {
+                continue;
+            }
+
+            // Oculta clientes desativados (cliente_ativo === false) da fila de importação
+            const targetClientId = realClienteId || veiculoDb?.clienteId || null;
+            const matchedClientObj = (clientsDb as any[])?.find((c: any) => c.id === targetClientId);
+            if (matchedClientObj && matchedClientObj.cliente_ativo === false) {
                 continue;
             }
 

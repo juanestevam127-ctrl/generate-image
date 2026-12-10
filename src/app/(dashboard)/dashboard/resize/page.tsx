@@ -251,11 +251,14 @@ export default function ResizePage() {
                         className="w-full md:w-1/2 p-3 bg-black/40 border border-white/20 rounded-lg text-white appearance-none focus:ring-2 focus:ring-indigo-500 outline-none transition-all cursor-pointer hover:bg-black/60"
                     >
                         <option value="" className="bg-slate-900 text-gray-400">Selecione um cliente para começar...</option>
-                        {clients.map(client => (
-                            <option key={client.id} value={client.id} className="bg-slate-900 text-white">
-                                {client.name}
-                            </option>
-                        ))}
+                        {[...clients]
+                            .filter(client => client.clienteAtivo !== false)
+                            .sort((a, b) => a.name.localeCompare(b.name))
+                            .map(client => (
+                                <option key={client.id} value={client.id} className="bg-slate-900 text-white">
+                                    {client.name}
+                                </option>
+                            ))}
                     </select>
                     <div className="absolute inset-y-0 left-[calc(50%-2rem)] md:left-[calc(50%-2.5rem)] flex items-center pointer-events-none text-white/50">
                         {/* Custom arrow if needed, but native is fine for now */}

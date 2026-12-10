@@ -1217,6 +1217,105 @@ export async function fetchWebMotorsInventoryAction(clientId: string) {
     }
 }
 
+export async function fetchAccentoInventoryAction(clientId: string) {
+    try {
+        const { data: client, error } = await supabase
+            .from("clientes")
+            .select("integracao_tipo, revenda_mais_url, boom_url")
+            .eq("id", clientId)
+            .single();
+
+        if (error) throw error;
+
+        if (client.integracao_tipo !== "ACCENTO") {
+            return { success: false, error: "Cliente não possui integração Accento ERP configurada." };
+        }
+
+        const url = (client.revenda_mais_url || client.boom_url || "").trim();
+        if (!url) {
+            return { success: false, error: "URL do catálogo Accento ERP não configurada para este cliente." };
+        }
+
+        const res = await fetch(url, {
+            method: "GET",
+            headers: {
+                accept: "application/json"
+            },
+            cache: "no-store"
+        });
+
+        if (!res.ok) {
+            return { success: false, error: `Falha ao buscar catálogo Accento ERP: HTTP ${res.status}` };
+        }
+
+        const rawData = await res.json();
+        const items: any[] = Array.isArray(rawData)
+            ? rawData
+            : (rawData?.items || rawData?.data || rawData?.vehicles || []);
+
+        const vehicles = items.map((v: any) => {
+            // Ordena fotos pelo order_index e faz fallback para first_photo_url
+            let pictures: { Link: string; Principal: string }[] = [];
+            if (Array.isArray(v.photos) && v.photos.length > 0) {
+                const sortedPhotos = [...v.photos].sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
+                pictures = sortedPhotos
+                    .filter((p: any) => p && (p.url || typeof p === "string"))
+                    .map((p: any, idx: number) => ({
+                        Link: typeof p === "string" ? p : String(p.url).trim(),
+                        Principal: idx === 0 ? "true" : "false"
+                    }));
+            } else if (v.first_photo_url) {
+                pictures = [{ Link: String(v.first_photo_url).trim(), Principal: "true" }];
+            }
+
+            // Opcionais / acessórios
+            let optionals: string[] = [];
+            if (Array.isArray(v.accessories)) {
+                optionals = v.accessories.map((a: any) => String(a).trim()).filter(Boolean);
+            } else if (typeof v.accessories === "string" && v.accessories.trim()) {
+                optionals = v.accessories
+                    .split(/[,/;•\n]+/)
+                    .map((a: string) => a.trim())
+                    .filter(Boolean);
+            }
+
+            const yearFab = v.manufacture_year ? String(v.manufacture_year).trim() : "";
+            const yearMod = v.model_year ? String(v.model_year).trim() : "";
+            const year = (yearFab && yearMod)
+                ? `${yearFab}/${yearMod}`
+                : (yearMod || yearFab || "");
+
+            const plate = (v.plate_number || "").trim();
+            const saleValue = parseFloat(String(v.price_sale || "0").replace(/[^0-9.]/g, "")) || 0;
+            const km = parseInt(String(v.mileage_km || "0").replace(/\D/g, "")) || 0;
+
+            return {
+                vehicleExternalKey: String(v.id || crypto.randomUUID()),
+                markName: (v.brand || "N/A").trim(),
+                modelName: (v.item_name || v.model || "N/A").trim(),
+                versionName: (v.version || v.model || "").trim(),
+                year,
+                km,
+                saleValue,
+                color: (v.color || "N/A").trim(),
+                transmissionName: (v.transmission || "N/A").trim(),
+                fuelName: (v.fuel_type || "N/A").trim(),
+                plate,
+                finalPlate: plate ? plate.slice(-1) : "",
+                subCategoryName: (v.body_type || "Veículo").trim(),
+                description: (v.description || "").trim(),
+                itemJs: JSON.stringify(optionals),
+                pictureJs: JSON.stringify(pictures),
+            };
+        });
+
+        return { success: true, data: vehicles };
+    } catch (e: any) {
+        console.error("fetchAccentoInventoryAction error:", e);
+        return { success: false, error: e.message || "Erro desconhecido ao carregar estoque Accento ERP." };
+    }
+}
+
 export async function importEstoqueVehiclesAction(params: {
     clienteId: string;
     items: Array<{

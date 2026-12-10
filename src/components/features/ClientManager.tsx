@@ -1062,6 +1062,7 @@ export function ClientManager() {
                                     <option value="AUTOCONF">AutoConf</option>
                                     <option value="NOCODB">NocoDB</option>
                                     <option value="WEBMOTORS">WebMotors (n8n)</option>
+                                    <option value="ACCENTO">Accento ERP (Catálogo JSON)</option>
                                 </select>
                             </div>
 
@@ -1318,6 +1319,24 @@ export function ClientManager() {
                                             className="bg-slate-900 border-slate-700 text-white"
                                         />
                                         <p className="text-xs text-muted-foreground mt-1">Cole aqui o link do XML gerado pelo AutoConf.</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {integracaoTipo === "ACCENTO" && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                    <div className="md:col-span-2">
+                                        <h4 className="font-semibold text-sm text-indigo-300 mb-2">Configuração Accento ERP</h4>
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-medium mb-1">URL do Catálogo Público (GET)</label>
+                                        <Input
+                                            value={revendaMaisUrl}
+                                            onChange={(e) => setRevendaMaisUrl(e.target.value)}
+                                            placeholder="https://cliente.accentoerp.tech/api/public/catalog/...?type=vehicles"
+                                            className="bg-slate-900 border-slate-700 text-white font-mono text-xs"
+                                        />
+                                        <p className="text-xs text-muted-foreground mt-1">URL pública da API do Accento ERP que retorna os veículos em JSON.</p>
                                     </div>
                                 </div>
                             )}

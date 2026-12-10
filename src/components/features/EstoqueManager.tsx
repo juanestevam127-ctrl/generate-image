@@ -11,6 +11,7 @@ import {
     fetchAutoConfInventoryAction,
     fetchNocoDbInventoryAction,
     fetchWebMotorsInventoryAction,
+    fetchAccentoInventoryAction,
     importEstoqueVehiclesAction,
     linkEstoqueVehicleToClickupAction,
     unlinkEstoqueVehicleAction
@@ -74,9 +75,9 @@ export function EstoqueManager() {
 
     const activeClient = clients.find(c => c.id === selectedClientId);
 
-    // Filtra clientes que têm integração de estoque configurada
+    // Filtra clientes ativos que têm integração de estoque configurada
     const integratedClients = clients
-        .filter(c => c.integracaoTipo && c.integracaoTipo !== "none")
+        .filter(c => c.clienteAtivo !== false && c.integracaoTipo && c.integracaoTipo !== "none")
         .sort((a, b) => a.name.localeCompare(b.name));
 
     const parsePictures = (pictureJs: string) => {
@@ -295,6 +296,13 @@ export function EstoqueManager() {
                     fetchedList = result.data;
                 } else {
                     setError(result.error || "Erro ao sincronizar estoque WebMotors.");
+                }
+            } else if (client?.integracaoTipo === "ACCENTO") {
+                const result = await fetchAccentoInventoryAction(selectedClientId);
+                if (result.success && result.data) {
+                    fetchedList = result.data;
+                } else {
+                    setError(result.error || "Erro ao sincronizar estoque Accento ERP.");
                 }
             } else {
                 setError("Integração não suportada ainda.");

@@ -158,7 +158,21 @@ export default function VeiculosPage() {
     }, [tasks]);
 
     const filteredTasks = useMemo(() => {
+        const activeClickupIds = new Set(
+            clients.filter(c => c.clienteAtivo !== false && c.clickupTarefaId).map(c => String(c.clickupTarefaId))
+        );
+        const allKnownClickupIds = new Set(
+            clients.filter(c => c.clickupTarefaId).map(c => String(c.clickupTarefaId))
+        );
+
         return tasks.filter(t => {
+            // Oculta tarefas cujo cliente esteja desativado no cadastro
+            if (t.clientId) {
+                const cIdStr = String(t.clientId);
+                if (allKnownClickupIds.has(cIdStr) && !activeClickupIds.has(cIdStr)) {
+                    return false;
+                }
+            }
             if (searchQuery.trim()) {
                 const q = searchQuery.trim().toLowerCase();
                 const matchesName = String(t.name || '').toLowerCase().includes(q);
