@@ -10,6 +10,14 @@ import { Upload, X, Loader2, Save, Car, LayoutList, Plus, Search, Filter, Trash2
 import { getPresignedUrlAction } from "@/app/actions/upload";
 import { getGosTasksAction, getClickupListStatusesAction, updateClickupTaskStatusAction, updateClickupTaskDataAction } from "@/app/actions/clickup";
 import { getVeiculoByTaskIdAction, updateVeiculoDadosAction } from "@/app/actions/veiculo";
+import { RefazerVersionModal } from "@/components/features/RefazerVersionModal";
+import {
+    extractDesignVersions,
+    getTargetColumnsForDesignState,
+    isImageUrlString,
+    normalizeColumnKey,
+    type DesignVersion,
+} from "@/lib/designState";
 
 export default function VeiculosPage() {
     const { user, clients } = useStore();
@@ -75,6 +83,13 @@ export default function VeiculosPage() {
     const [historyVeiculo, setHistoryVeiculo] = useState<any>(null);
     const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
+    // Refazer Version Picker Modal State
+    const [refazerModal, setRefazerModal] = useState<{
+        vehicleId: string;
+        vehicleTitle: string;
+        versions: DesignVersion[];
+    } | null>(null);
+
     const handleHistoryClick = async (task: any) => {
         setHistoryModalTask(task);
         setIsLoadingHistory(true);
@@ -97,7 +112,19 @@ export default function VeiculosPage() {
         setEditingTask(task);
         const res = await getVeiculoByTaskIdAction(task.id);
         if (res.success && res.data) {
-            setEditingVeiculo(res.data);
+            const loaded = { ...res.data };
+            // Garante que o formulário de edição exiba sempre as informações da última versão salva
+            const { versions, isVersioned } = extractDesignVersions(loaded.design_state, {
+                fallbackDados: loaded.dados,
+            });
+            const latestVer = versions[versions.length - 1];
+            if (isVersioned && latestVer?.resumoDados && Object.keys(latestVer.resumoDados).length > 0) {
+                loaded.dados = {
+                    ...(loaded.dados || {}),
+                    ...latestVer.resumoDados,
+                };
+            }
+            setEditingVeiculo(loaded);
         } else {
             setEditingVeiculo(null);
             alert("Veículo não encontrado no banco de dados.");
@@ -135,7 +162,10 @@ export default function VeiculosPage() {
             });
             if (!ckRes.success) throw new Error("Erro no ClickUp: " + ckRes.error);
 
-            alert("Veículo atualizado com sucesso!");
+            const versionMsg = sbRes.newVersionNumber
+                ? `\n\nNova Versão ${sbRes.newVersionNumber} criada com os dados atualizados nas ${sbRes.rowCount} linha${sbRes.rowCount === 1 ? "" : "s"} (mantendo as imagens da última geração).`
+                : "";
+            alert("Veículo atualizado com sucesso!" + versionMsg);
             setEditingTask(null);
             setEditingVeiculo(null);
             loadGosData();
@@ -512,12 +542,37 @@ export default function VeiculosPage() {
                                                                         window.location.href = `/dashboard?selectedClient=${targetClientId}`;
                                                                     }
                                                                 } else {
-                                                                    window.location.href = `/dashboard?refazerId=${res.data.id}`;
+                                                                    const targetClient = clients.find(c => c.id === res.data.clienteId);
+                                                                    const initialExtracted = extractDesignVersions(res.data.design_state, {
+                                                                        fallbackDados: res.data.dados,
+                                                                        fallbackCreatedAt: res.data.createdAt,
+                                                                    });
+                                                                    const latestRows = initialExtracted.versions[initialExtracted.versions.length - 1]?.rows || [];
+                                                                    const { targetColumns } = getTargetColumnsForDesignState(
+                                                                        targetClient,
+                                                                        latestRows,
+                                                                        res.data.dados?._layoutId || null
+                                                                    );
+                                                                    const { versions } = extractDesignVersions(res.data.design_state, {
+                                                                        fallbackDados: res.data.dados,
+                                                                        fallbackColumns: targetColumns,
+                                                                        fallbackCreatedAt: res.data.createdAt,
+                                                                    });
+
+                                                                    if (versions.length === 0) {
+                                                                        window.location.href = `/dashboard?refazerId=${res.data.id}`;
+                                                                    } else {
+                                                                        setRefazerModal({
+                                                                            vehicleId: res.data.id,
+                                                                            vehicleTitle: task.name,
+                                                                            versions,
+                                                                        });
+                                                                    }
                                                                 }
                                                             } else {
                                                                 alert("Veículo não encontrado no banco de dados.");
                                                             }
-                                                        }} className="p-1.5 text-green-400 hover:bg-green-500/20 rounded transition-colors" title="Refazer Design">
+                                                        }} className="p-1.5 text-green-400 hover:bg-green-500/20 rounded transition-colors" title="Refazer Design (Escolher Versão)">
                                                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v6h6"></path><path d="M21 12A9 9 0 0 0 6 5.3L3 8"></path><path d="M21 22v-6h-6"></path><path d="M3 12a9 9 0 0 0 15 6.7l3-2.7"></path></svg>
                                                         </button>
                                                   </div>
@@ -742,22 +797,48 @@ export default function VeiculosPage() {
                         </div>
                         {editingVeiculo ? (
                             <div className="space-y-4">
-                                <p className="text-sm text-gray-400 mb-4">Modifique os dados abaixo. As alterações serão salvas no banco de dados e refletidas na tarefa do ClickUp vinculada.</p>
+                                <p className="text-sm text-gray-400">Modifique os dados abaixo. As alterações serão salvas no banco de dados e refletidas na tarefa do ClickUp vinculada.</p>
+
+                                {(() => {
+                                    const { versions } = extractDesignVersions(editingVeiculo.design_state, {
+                                        fallbackDados: editingVeiculo.dados,
+                                    });
+                                    const latestVer = versions[versions.length - 1];
+                                    if (!latestVer) return null;
+                                    return (
+                                        <div className="bg-cyan-500/10 border border-cyan-500/30 rounded-lg p-3 text-xs text-cyan-200 space-y-1">
+                                            <div className="font-bold text-cyan-300">
+                                                Última versão ativa: Versão {latestVer.versionNumber} ({latestVer.rowCount} {latestVer.rowCount === 1 ? "linha" : "linhas"})
+                                            </div>
+                                            <p className="text-cyan-100/80">
+                                                Edite aqui apenas uma vez: ao salvar, será criada automaticamente a <strong>Versão {latestVer.versionNumber + 1}</strong> aplicando os novos dados em todas as {latestVer.rowCount} {latestVer.rowCount === 1 ? "linha" : "linhas"} e mantendo as imagens da última geração.
+                                            </p>
+                                        </div>
+                                    );
+                                })()}
                                 
-                                {Object.keys(editingVeiculo.dados).map(k => (
-                                    <div key={k} className="space-y-1">
-                                        <Label className="text-gray-300">{k}</Label>
-                                        <Input 
-                                            value={editingVeiculo.dados[k]} 
-                                            onChange={(e) => {
-                                                const newDados = {...editingVeiculo.dados};
-                                                newDados[k] = e.target.value;
-                                                setEditingVeiculo({...editingVeiculo, dados: newDados});
-                                            }}
-                                            className="bg-black/50 border-white/10 text-white"
-                                        />
-                                    </div>
-                                ))}
+                                {Object.keys(editingVeiculo.dados || {})
+                                    .filter((k) => {
+                                        if (k.startsWith("_") || k === "clickup_status_updated") return false;
+                                        if (isImageUrlString(editingVeiculo.dados[k])) return false;
+                                        const kn = normalizeColumnKey(k);
+                                        if (kn === "formato" || kn.includes("imagem") || kn.includes("foto")) return false;
+                                        return true;
+                                    })
+                                    .map(k => (
+                                        <div key={k} className="space-y-1">
+                                            <Label className="text-gray-300">{k}</Label>
+                                            <Input 
+                                                value={editingVeiculo.dados[k] ?? ""} 
+                                                onChange={(e) => {
+                                                    const newDados = {...editingVeiculo.dados};
+                                                    newDados[k] = e.target.value;
+                                                    setEditingVeiculo({...editingVeiculo, dados: newDados});
+                                                }}
+                                                className="bg-black/50 border-white/10 text-white"
+                                            />
+                                        </div>
+                                    ))}
 
                                 <div className="pt-4 flex justify-end gap-2 border-t border-white/10">
                                     <Button variant="ghost" onClick={() => setEditingTask(null)} className="text-gray-400 hover:text-white">Cancelar</Button>
@@ -823,7 +904,10 @@ export default function VeiculosPage() {
                                                 case "CRIADO_MANUAL":
                                                     return { bg: "bg-blue-500/20 text-blue-300 border-blue-500/30", dot: "bg-blue-500", label: "Criação Manual" };
                                                 case "CRIADO_ESTOQUE":
+                                                case "CRIADO_ESTOQUE_API":
                                                     return { bg: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30", dot: "bg-emerald-500", label: "Estoque API" };
+                                                case "IMPORTADO_TABELA":
+                                                    return { bg: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30", dot: "bg-indigo-500", label: "Importado p/ Tabela" };
                                                 case "GERADO_IMAGEM":
                                                     return { bg: "bg-purple-500/20 text-purple-300 border-purple-500/30", dot: "bg-purple-500", label: "Artes Geradas" };
                                                 case "REFEITO_IMAGEM":
@@ -907,6 +991,19 @@ export default function VeiculosPage() {
                     </div>
                 </div>
             )}
+
+            <RefazerVersionModal
+                isOpen={!!refazerModal}
+                onClose={() => setRefazerModal(null)}
+                vehicleTitle={refazerModal?.vehicleTitle || ""}
+                versions={refazerModal?.versions || []}
+                onSelectVersion={(ver) => {
+                    if (!refazerModal) return;
+                    const targetUrl = `/dashboard?refazerId=${encodeURIComponent(refazerModal.vehicleId)}&versao=${encodeURIComponent(ver.id)}`;
+                    setRefazerModal(null);
+                    window.location.href = targetUrl;
+                }}
+            />
 
         </div>
     );

@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store-context";
 import { ClientManager } from "@/components/features/ClientManager";
 import { VehicleCard } from "@/components/features/VehicleCard";
 import { VehicleHistoryModal } from "@/components/features/VehicleHistoryModal";
-import { getVeiculoHistoryAction } from "@/app/actions/veiculo";
+import { getVeiculoHistoryAction, registrarHistoricoVeiculoAction } from "@/app/actions/veiculo";
 import { DynamicTable } from "@/components/features/DynamicTable";
 import { ImageEditor } from "@/components/features/ImageEditor";
 import { Button } from "@/components/ui/button";
@@ -23,11 +23,13 @@ import { TaskQueueUI } from "@/components/features/TaskQueueUI";
 import { resolveFieldTemplate } from "@/lib/templateResolver";
 import { processCloudinaryMockupAction } from "@/app/actions/cloudinary";
 import {
-    extractDesignStateRows,
+    extractDesignVersions,
     getTargetColumnsForDesignState,
     syncDadosIntoDesignRows,
+    ensureRowsIntegrity,
+    appendDesignVersion,
     normalizeColumnKey,
-    type DesignStateV2,
+    isImageUrlString,
 } from "@/lib/designState";
 
 export default function DashboardPage() {
@@ -45,6 +47,13 @@ export default function DashboardPage() {
     const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
     const [isImporting, setIsImporting] = useState(false);
     const [availableVehicles, setAvailableVehicles] = useState<any[]>([]);
+    const [activeRefazerInfo, setActiveRefazerInfo] = useState<{
+        versionNumber: number;
+        titulo: string;
+        rowCount: number;
+        totalVersions: number;
+        nextVersionNumber: number;
+    } | null>(null);
 
     // History Modal State
     const [historyModalVehicle, setHistoryModalVehicle] = useState<any | null>(null);
@@ -183,36 +192,57 @@ export default function DashboardPage() {
     };
 
     
-    // Refazer Images Flow
+    // Refazer Images Flow (suporta seleção exata de versão via ?refazerId=ID&versao=VER_ID)
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
             const refazerId = params.get('refazerId');
+            const versaoParam = params.get('versao');
             if (refazerId && clients.length > 0) {
                 const loadDesignState = async () => {
                     const { supabase } = await import('@/lib/supabase');
                     const { data } = await supabase.from('VeiculoOperador').select('*').eq('id', refazerId).single();
                     if (data) {
                         const client = clients.find(c => c.id === data.clienteId);
-                        const extracted = extractDesignStateRows(data.design_state);
-                        const explicitLayoutId = extracted.layoutId || data.dados?._layoutId || null;
+                        const { versions, isVersioned } = extractDesignVersions(data.design_state, {
+                            fallbackDados: data.dados,
+                            fallbackCreatedAt: data.createdAt,
+                        });
+
+                        const chosenVersion =
+                            versions.length > 0
+                                ? (versaoParam
+                                      ? versions.find(
+                                            (v) =>
+                                                v.id === versaoParam ||
+                                                String(v.versionNumber) === versaoParam
+                                        )
+                                      : null) || versions[versions.length - 1]
+                                : null;
+
+                        const explicitLayoutId = chosenVersion?.layoutId || data.dados?._layoutId || null;
                         const { targetLayoutId, targetColumns, allColumns } = getTargetColumnsForDesignState(
                             client,
-                            extracted.rows,
+                            chosenVersion?.rows || [],
                             explicitLayoutId
                         );
 
                         let restoredRows: Record<string, any>[] = [];
 
-                        if (extracted.rows.length > 0) {
-                            // Restaura TODAS as linhas salvas no design_state e sincroniza os dados atualizados (ex: Valor editado em /veiculos)
-                            restoredRows = syncDadosIntoDesignRows(
-                                extracted.rows,
-                                data.dados,
-                                targetColumns,
-                                allColumns,
-                                data.id
-                            );
+                        if (chosenVersion && chosenVersion.rows.length > 0) {
+                            if (isVersioned) {
+                                // Versão explícita salva no histórico: restaura EXATAMENTE as linhas e valores daquela versão escolhida!
+                                restoredRows = ensureRowsIntegrity(chosenVersion.rows, data.id);
+                            } else {
+                                // Registro legado sem versões: restaura e sincroniza eventuais edições salvas em data.dados
+                                restoredRows = syncDadosIntoDesignRows(
+                                    chosenVersion.rows,
+                                    data.dados,
+                                    targetColumns,
+                                    allColumns,
+                                    data.id
+                                );
+                            }
                         } else if (client && data.dados) {
                             // Se não tiver design_state salvo anteriormente, reconstrói a partir de 'dados' e 'fotos' usando as colunas do layout ativo
                             const fallbackRow: Record<string, any> = {
@@ -244,6 +274,21 @@ export default function DashboardPage() {
                                 setSelectedLayoutId(targetLayoutId);
                             }
                             setTableData(restoredRows);
+
+                            if (chosenVersion) {
+                                const maxVersionNum = versions.reduce(
+                                    (acc, v) => Math.max(acc, v.versionNumber || 0),
+                                    0
+                                );
+                                setActiveRefazerInfo({
+                                    versionNumber: chosenVersion.versionNumber,
+                                    titulo: chosenVersion.titulo,
+                                    rowCount: restoredRows.length,
+                                    totalVersions: versions.length,
+                                    nextVersionNumber: maxVersionNum + 1,
+                                });
+                            }
+
                             // Clean up URL
                             window.history.replaceState({}, document.title, window.location.pathname);
                         }
@@ -293,6 +338,22 @@ export default function DashboardPage() {
         }
         
         setTableData(prev => [...prev, rowData]);
+
+        // Detecta e registra no histórico que o veículo foi importado para a tabela de operação
+        if (vehicle.id) {
+            const userName = user?.name || user?.email || "Designer";
+            const layoutName = layoutToUse?.nome || "Padrão";
+            registrarHistoricoVeiculoAction({
+                veiculoId: vehicle.id,
+                usuario: userName,
+                acao: "IMPORTADO_TABELA",
+                titulo: `Importado para a Tabela (${layoutName})`,
+                detalhes: `Veículo carregado na tabela de Operação para montagem das artes.`,
+                metadata: {
+                    modelo: layoutName,
+                },
+            }).catch((err) => console.error("Erro ao registrar importação:", err));
+        }
         
         // O veículo não será mais removido da lista nem marcado como importado, 
         // permitindo que seja importado quantas vezes for preciso.
@@ -448,9 +509,20 @@ export default function DashboardPage() {
                 return camposLinha;
             };
 
+            // Atualiza apenas campos de texto em `dados` para refletir sempre a última versão gerada
+            // (sem poluir com URLs de imagem ou Formato, mantendo o modal "Editar Veículo" no GOS limpo)
             const mergeGroupDados = (baseDados: Record<string, any>, rowsGroup: Record<string, any>[]) => {
-                const merged = { ...(baseDados || {}) };
+                const merged: Record<string, any> = {};
+                // Preserva chaves de texto anteriores limpas (ignorando URLs de imagem e Formato)
+                Object.entries(baseDados || {}).forEach(([k, v]) => {
+                    if (isImageUrlString(v)) return;
+                    const kn = normalizeColumnKey(k);
+                    if (kn === "formato" || kn.includes("imagem") || kn.includes("foto")) return;
+                    merged[k] = v;
+                });
+
                 activeColumns.forEach((c: any) => {
+                    if (c.type === "image" || c.type === "checkbox") return;
                     const firstNonEmpty = rowsGroup.find(
                         (r) => r[c.id] !== undefined && r[c.id] !== null && String(r[c.id]).trim() !== ""
                     );
@@ -476,13 +548,6 @@ export default function DashboardPage() {
                 const resumoCampos = camposLinha.map((c) => `• ${c.campo}: ${c.valor}`).join("\n");
                 const totalLinhasVeiculo = orderedRows.length;
 
-                const designStatePayload: DesignStateV2 = {
-                    version: 2,
-                    layoutId: activeLayout?.id || null,
-                    layoutNome: activeLayout?.nome || null,
-                    rows: orderedRows,
-                };
-
                 if (group.type === "vehicleId") {
                     const { data: existing } = await supabase
                         .from('VeiculoOperador')
@@ -495,15 +560,32 @@ export default function DashboardPage() {
                         const prevHist = Array.isArray(existing.historico) ? existing.historico : [];
                         const isRefazer = !!existing.design_state;
 
+                        const { designState: nextDesignState, newVersion } = appendDesignVersion(
+                            existing.design_state,
+                            {
+                                usuario: userName,
+                                origem: isRefazer ? "REFEITO_IMAGEM" : "GERADO_IMAGEM",
+                                titulo: isRefazer
+                                    ? `Artes Refeitas (${layoutNome})`
+                                    : `1ª Geração (${layoutNome})`,
+                                layoutId: activeLayout?.id || null,
+                                layoutNome,
+                                rows: orderedRows,
+                                columns: activeColumns,
+                                fallbackDados: updatedDados,
+                            }
+                        );
+
                         const newEntry = {
                             data: new Date().toISOString(),
                             usuario: userName,
                             acao: isRefazer ? "REFEITO_IMAGEM" : "GERADO_IMAGEM",
                             titulo: isRefazer
-                                ? `Artes Refeitas (${layoutNome})`
-                                : `Artes Geradas (1ª versão - ${layoutNome})`,
-                            detalhes: `Modelo: ${layoutNome} | Total Linhas na Tabela: ${totalLinhasVeiculo}\n\nCampos preenchidos:\n${resumoCampos}`,
+                                ? `Artes Refeitas — Versão ${newVersion.versionNumber} (${layoutNome})`
+                                : `Artes Geradas — Versão ${newVersion.versionNumber} (${layoutNome})`,
+                            detalhes: `Versão ${newVersion.versionNumber} | Modelo: ${layoutNome} | Total Linhas na Tabela: ${totalLinhasVeiculo}\n\nCampos preenchidos:\n${resumoCampos}`,
                             metadata: {
+                                versao: newVersion.versionNumber,
                                 modelo: layoutNome,
                                 totalLinhas: totalLinhasVeiculo,
                                 campos: camposLinha,
@@ -514,21 +596,36 @@ export default function DashboardPage() {
                             .from('VeiculoOperador')
                             .update({
                                 dados: updatedDados,
-                                design_state: designStatePayload,
+                                design_state: nextDesignState,
                                 historico: [...prevHist, newEntry],
                             })
                             .eq('id', group.key);
                     }
                 } else {
                     const newDados = mergeGroupDados({}, orderedRows);
+                    const { designState: nextDesignState, newVersion } = appendDesignVersion(
+                        null,
+                        {
+                            usuario: userName,
+                            origem: "GERADO_IMAGEM",
+                            titulo: `1ª Geração (${layoutNome})`,
+                            layoutId: activeLayout?.id || null,
+                            layoutNome,
+                            rows: orderedRows,
+                            columns: activeColumns,
+                            fallbackDados: newDados,
+                        }
+                    );
+
                     const historicoInicial = [
                         {
                             data: new Date().toISOString(),
                             usuario: userName,
                             acao: "GERADO_IMAGEM",
-                            titulo: `Artes Geradas (1ª versão - ${layoutNome})`,
-                            detalhes: `Importado diretamente do ClickUp (${group.key}) | Modelo: ${layoutNome} | Total Linhas na Tabela: ${totalLinhasVeiculo}\n\nCampos preenchidos:\n${resumoCampos}`,
+                            titulo: `Artes Geradas — Versão ${newVersion.versionNumber} (${layoutNome})`,
+                            detalhes: `Importado diretamente do ClickUp (${group.key}) | Versão ${newVersion.versionNumber} | Modelo: ${layoutNome} | Total Linhas na Tabela: ${totalLinhasVeiculo}\n\nCampos preenchidos:\n${resumoCampos}`,
                             metadata: {
+                                versao: newVersion.versionNumber,
                                 modelo: layoutNome,
                                 totalLinhas: totalLinhasVeiculo,
                                 campos: camposLinha,
@@ -540,7 +637,7 @@ export default function DashboardPage() {
                         clienteId: activeClient.id,
                         clickupTaskId: group.key,
                         dados: newDados,
-                        design_state: designStatePayload,
+                        design_state: nextDesignState,
                         importado: false,
                         historico: historicoInicial,
                     });
@@ -754,6 +851,7 @@ export default function DashboardPage() {
             if (res.ok) {
                 setSubmitStatus("success");
                 setTableData([]);
+                setActiveRefazerInfo(null);
                 setTimeout(() => setSubmitStatus("idle"), 3000);
             } else {
                 setSubmitStatus("error");
@@ -1006,6 +1104,7 @@ export default function DashboardPage() {
                                             onChange={(e) => {
                                                 setSelectedClientId(e.target.value);
                                                 setTableData([]);
+                                                setActiveRefazerInfo(null);
                                             }}
                                         >
                                             <option value="" disabled>-- Escolha uma empresa --</option>
@@ -1036,6 +1135,7 @@ export default function DashboardPage() {
                                             onChange={(e) => {
                                                 setSelectedLayoutId(e.target.value);
                                                 setTableData([]);
+                                                setActiveRefazerInfo(null);
                                             }}
                                         >
                                             {activeClient.layouts && activeClient.layouts.length > 0 ? (
@@ -1167,6 +1267,22 @@ export default function DashboardPage() {
                                 
                                 {viewMode !== "importacao" || tableData.length > 0 ? (
                                     <div className="space-y-3 pt-2">
+                                        {activeRefazerInfo && tableData.length > 0 && (
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-amber-500/10 border border-amber-500/30 text-amber-200 px-4 py-2.5 rounded-xl text-xs">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 font-bold text-amber-300">
+                                                        Refazendo Versão {activeRefazerInfo.versionNumber}
+                                                    </span>
+                                                    <span className="text-amber-100 font-medium">{activeRefazerInfo.titulo}</span>
+                                                    <span className="text-amber-300/80">
+                                                        • Carregada com {activeRefazerInfo.rowCount} linha{activeRefazerInfo.rowCount !== 1 ? "s" : ""} (agora: {tableData.length})
+                                                    </span>
+                                                </div>
+                                                <span className="text-[11px] text-amber-300/90 font-medium">
+                                                    Ao gerar, será salva a Versão {activeRefazerInfo.nextVersionNumber}
+                                                </span>
+                                            </div>
+                                        )}
                                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-900/90 backdrop-blur-md p-3.5 rounded-xl border border-white/10 shadow-lg sticky top-4 z-20">
                                             <div className="flex items-center gap-2 text-sm text-slate-300 font-medium">
                                                 <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>

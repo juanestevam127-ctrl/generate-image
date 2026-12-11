@@ -69,6 +69,8 @@ export function VehicleHistoryModal({
                                         case "CRIADO_ESTOQUE":
                                         case "CRIADO_ESTOQUE_API":
                                             return { bg: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30", dot: "bg-emerald-500", label: "Estoque API" };
+                                        case "IMPORTADO_TABELA":
+                                            return { bg: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30", dot: "bg-indigo-500", label: "Importado p/ Tabela" };
                                         case "GERADO_IMAGEM":
                                             return { bg: "bg-purple-500/20 text-purple-300 border-purple-500/30", dot: "bg-purple-500", label: "Artes Geradas" };
                                         case "REFEITO_IMAGEM":
