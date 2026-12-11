@@ -22,6 +22,13 @@ import { fetchImportacaoVeiculosAction } from "@/app/actions/importacao";
 import { TaskQueueUI } from "@/components/features/TaskQueueUI";
 import { resolveFieldTemplate } from "@/lib/templateResolver";
 import { processCloudinaryMockupAction } from "@/app/actions/cloudinary";
+import {
+    extractDesignStateRows,
+    getTargetColumnsForDesignState,
+    syncDadosIntoDesignRows,
+    normalizeColumnKey,
+    type DesignStateV2,
+} from "@/lib/designState";
 
 export default function DashboardPage() {
     const { user, clients } = useStore();
@@ -187,63 +194,56 @@ export default function DashboardPage() {
                     const { data } = await supabase.from('VeiculoOperador').select('*').eq('id', refazerId).single();
                     if (data) {
                         const client = clients.find(c => c.id === data.clienteId);
-                        
-                        let state: any = null;
-                        if (data.design_state) {
-                            state = { ...data.design_state };
-                            // Se 'dados' foi atualizado (ex: no GOS/Veículos), sincroniza os campos de texto/valor atualizados no design_state
-                            if (client && data.dados) {
-                                client.columns.forEach((col: any) => {
-                                    if (col.type !== "image" && col.type !== "checkbox") {
-                                        if (data.dados[col.name] !== undefined) {
-                                            state[col.id] = data.dados[col.name];
-                                        } else if (data.dados[col.id] !== undefined) {
-                                            state[col.id] = data.dados[col.id];
-                                        }
-                                    }
-                                });
-                            }
+                        const extracted = extractDesignStateRows(data.design_state);
+                        const explicitLayoutId = extracted.layoutId || data.dados?._layoutId || null;
+                        const { targetLayoutId, targetColumns, allColumns } = getTargetColumnsForDesignState(
+                            client,
+                            extracted.rows,
+                            explicitLayoutId
+                        );
+
+                        let restoredRows: Record<string, any>[] = [];
+
+                        if (extracted.rows.length > 0) {
+                            // Restaura TODAS as linhas salvas no design_state e sincroniza os dados atualizados (ex: Valor editado em /veiculos)
+                            restoredRows = syncDadosIntoDesignRows(
+                                extracted.rows,
+                                data.dados,
+                                targetColumns,
+                                allColumns,
+                                data.id
+                            );
                         } else if (client && data.dados) {
-                            // Se não tiver design_state salvo anteriormente, reconstrói a partir de 'dados' e 'fotos'
-                            state = { _id: crypto.randomUUID(), _vehicleId: data.id };
-                            client.columns.forEach(col => {
+                            // Se não tiver design_state salvo anteriormente, reconstrói a partir de 'dados' e 'fotos' usando as colunas do layout ativo
+                            const fallbackRow: Record<string, any> = {
+                                _id: crypto.randomUUID(),
+                                _vehicleId: data.id,
+                            };
+                            targetColumns.forEach((col: any) => {
                                 if (col.type === "image") {
                                     if (data.fotos && Array.isArray(data.fotos) && data.fotos.length > 0) {
-                                        state[col.id] = data.fotos;
+                                        fallbackRow[col.id] = data.fotos;
                                     }
                                 } else if (col.type === "checkbox") {
-                                    state[col.id] = (col.options || ["Stories", "Feed"]).join(", ");
-                                } else {
-                                    if (data.dados[col.name] !== undefined) {
-                                        state[col.id] = data.dados[col.name];
-                                    } else if (data.dados[col.id] !== undefined) {
-                                        state[col.id] = data.dados[col.id];
-                                    }
+                                    fallbackRow[col.id] = (col.options || ["Stories", "Feed"]).join(", ");
                                 }
                             });
+                            restoredRows = syncDadosIntoDesignRows(
+                                [fallbackRow],
+                                data.dados,
+                                targetColumns,
+                                allColumns,
+                                data.id
+                            );
                         }
 
-                        if (state) {
+                        if (restoredRows.length > 0) {
                             setViewMode('generator');
                             setSelectedClientId(data.clienteId);
-                            
-                            if (client) {
-                                const getFieldVal = (d: any, keywords: string[]) => {
-                                    let key = Object.keys(d).find(k => keywords.some(kw => k.toLowerCase() === kw.toLowerCase() || k.toLowerCase().startsWith(kw.toLowerCase())));
-                                    if (key) return { key, val: d[key] };
-                                    return null;
-                                };
-                                
-                                // Find which column is the price
-                                const priceField = client.columns.find((c: any) => c.name.toLowerCase().includes('pre') || c.name.toLowerCase().includes('valor'));
-                                const priceData = getFieldVal(data.dados || {}, ['pre', 'valor']);
-                                
-                                if (priceField && priceData) {
-                                    state[priceField.id] = priceData.val;
-                                }
+                            if (targetLayoutId) {
+                                setSelectedLayoutId(targetLayoutId);
                             }
-                            
-                            setTableData([state]);
+                            setTableData(restoredRows);
                             // Clean up URL
                             window.history.replaceState({}, document.title, window.location.pathname);
                         }
@@ -329,88 +329,220 @@ export default function DashboardPage() {
         try {
             const { supabase } = await import("@/lib/supabase");
             const userName = user?.name || user?.email || "Designer";
+            const layoutNome = activeLayout?.nome || "Padrão";
 
-            for (const row of tableData) {
-                // Coleta detalhada dos campos preenchidos nessa linha para o histórico
+            // Helper para extrair nome normalizado do veículo de uma linha (para associar linhas órfãs criadas com "+ Adicionar Linha")
+            const getRowVehicleName = (r: Record<string, any>): string => {
+                for (const c of activeColumns) {
+                    if (c.type === "image" || c.type === "checkbox") continue;
+                    const cn = normalizeColumnKey(c.name);
+                    if (
+                        cn.includes("veiculo") ||
+                        cn.includes("modelo") ||
+                        cn === "nome" ||
+                        cn === "carro" ||
+                        cn === "moto"
+                    ) {
+                        const val = r[c.id];
+                        if (typeof val === "string" && val.trim()) {
+                            return normalizeColumnKey(val);
+                        }
+                    }
+                }
+                return "";
+            };
+
+            // Agrupa TODAS as linhas da tabela por veículo antes de salvar no banco,
+            // garantindo que carrosséis com múltiplas linhas (ex: 10 linhas) nunca sobrescrevam umas às outras no design_state.
+            type GroupedVehicle = {
+                type: "vehicleId" | "clickupTaskId";
+                key: string;
+                entries: { index: number; row: Record<string, any> }[];
+                vehicleName: string;
+            };
+
+            const groupsMap = new Map<string, GroupedVehicle>();
+            const orderedGroups: GroupedVehicle[] = [];
+            const orphanRows: { row: Record<string, any>; index: number; prevGroupKey: string | null }[] = [];
+            let lastGroupKey: string | null = null;
+
+            tableData.forEach((row, index) => {
+                if (row._vehicleId) {
+                    const mapKey = `v:${row._vehicleId}`;
+                    let group = groupsMap.get(mapKey);
+                    if (!group) {
+                        group = {
+                            type: "vehicleId",
+                            key: String(row._vehicleId),
+                            entries: [],
+                            vehicleName: getRowVehicleName(row),
+                        };
+                        groupsMap.set(mapKey, group);
+                        orderedGroups.push(group);
+                    }
+                    if (!group.vehicleName) group.vehicleName = getRowVehicleName(row);
+                    group.entries.push({ index, row: { ...row } });
+                    lastGroupKey = mapKey;
+                } else if (row._clickupTaskId) {
+                    const mapKey = `c:${row._clickupTaskId}`;
+                    let group = groupsMap.get(mapKey);
+                    if (!group) {
+                        group = {
+                            type: "clickupTaskId",
+                            key: String(row._clickupTaskId),
+                            entries: [],
+                            vehicleName: getRowVehicleName(row),
+                        };
+                        groupsMap.set(mapKey, group);
+                        orderedGroups.push(group);
+                    }
+                    if (!group.vehicleName) group.vehicleName = getRowVehicleName(row);
+                    group.entries.push({ index, row: { ...row } });
+                    lastGroupKey = mapKey;
+                } else {
+                    orphanRows.push({ row, index, prevGroupKey: lastGroupKey });
+                }
+            });
+
+            // Associa linhas adicionadas manualmente ("+ Adicionar Linha") que pertencem ao mesmo veículo, preservando a ordem exata na tabela
+            if (orderedGroups.length > 0 && orphanRows.length > 0) {
+                orphanRows.forEach(({ row, index, prevGroupKey }) => {
+                    const orphanName = getRowVehicleName(row);
+                    let targetGroup: GroupedVehicle | undefined;
+
+                    if (orphanName) {
+                        targetGroup = orderedGroups.find((g) => g.vehicleName && g.vehicleName === orphanName);
+                    } else if (prevGroupKey && groupsMap.has(prevGroupKey)) {
+                        targetGroup = groupsMap.get(prevGroupKey);
+                    } else if (orderedGroups.length === 1) {
+                        targetGroup = orderedGroups[0];
+                    }
+
+                    if (targetGroup) {
+                        const attachedRow: Record<string, any> = { ...row };
+                        if (targetGroup.type === "vehicleId") {
+                            attachedRow._vehicleId = targetGroup.key;
+                        } else {
+                            attachedRow._clickupTaskId = targetGroup.key;
+                        }
+                        targetGroup.entries.push({ index, row: attachedRow });
+                    }
+                });
+            }
+
+            // Monta campos representativos do veículo (primeira linha com valor preenchido em cada coluna)
+            const buildCamposResumo = (rowsGroup: Record<string, any>[]) => {
                 const camposLinha: { campo: string; valor: string }[] = [];
                 activeColumns.forEach((c: any) => {
-                    const rawVal = row[c.id];
-                    if (rawVal !== undefined && rawVal !== null && rawVal !== "") {
+                    const firstWithVal = rowsGroup.find(
+                        (r) => r[c.id] !== undefined && r[c.id] !== null && String(r[c.id]).trim() !== ""
+                    );
+                    if (firstWithVal) {
                         if (c.type === "image") {
                             camposLinha.push({ campo: c.name, valor: "(Imagem enviada)" });
                         } else {
-                            camposLinha.push({ campo: c.name, valor: String(rawVal) });
+                            camposLinha.push({ campo: c.name, valor: String(firstWithVal[c.id]) });
                         }
                     }
                 });
+                return camposLinha;
+            };
 
-                const resumoCampos = camposLinha.map(c => `• ${c.campo}: ${c.valor}`).join("\n");
-                const totalLinhasTabela = tableData.length;
+            const mergeGroupDados = (baseDados: Record<string, any>, rowsGroup: Record<string, any>[]) => {
+                const merged = { ...(baseDados || {}) };
+                activeColumns.forEach((c: any) => {
+                    const firstNonEmpty = rowsGroup.find(
+                        (r) => r[c.id] !== undefined && r[c.id] !== null && String(r[c.id]).trim() !== ""
+                    );
+                    if (firstNonEmpty) {
+                        merged[c.name] = firstNonEmpty[c.id];
+                    } else if (rowsGroup[0] && rowsGroup[0][c.id] !== undefined && merged[c.name] === undefined) {
+                        merged[c.name] = rowsGroup[0][c.id];
+                    }
+                });
+                if (activeLayout?.id) {
+                    merged._layoutId = activeLayout.id;
+                }
+                return merged;
+            };
 
-                if (row._vehicleId) {
-                    const { data: existing } = await supabase.from('VeiculoOperador').select('dados, historico, design_state').eq('id', row._vehicleId).single();
+            for (const group of orderedGroups) {
+                const orderedRows = group.entries
+                    .slice()
+                    .sort((a, b) => a.index - b.index)
+                    .map((e) => e.row);
+
+                const camposLinha = buildCamposResumo(orderedRows);
+                const resumoCampos = camposLinha.map((c) => `• ${c.campo}: ${c.valor}`).join("\n");
+                const totalLinhasVeiculo = orderedRows.length;
+
+                const designStatePayload: DesignStateV2 = {
+                    version: 2,
+                    layoutId: activeLayout?.id || null,
+                    layoutNome: activeLayout?.nome || null,
+                    rows: orderedRows,
+                };
+
+                if (group.type === "vehicleId") {
+                    const { data: existing } = await supabase
+                        .from('VeiculoOperador')
+                        .select('dados, historico, design_state')
+                        .eq('id', group.key)
+                        .single();
+
                     if (existing) {
-                        const updatedDados = { ...existing.dados };
-                        activeColumns.forEach((c: any) => {
-                            if (row[c.id] !== undefined) {
-                                updatedDados[c.name] = row[c.id];
-                            }
-                        });
-
+                        const updatedDados = mergeGroupDados(existing.dados || {}, orderedRows);
                         const prevHist = Array.isArray(existing.historico) ? existing.historico : [];
                         const isRefazer = !!existing.design_state;
-                        const layoutNome = activeLayout?.nome || "Padrão";
+
                         const newEntry = {
                             data: new Date().toISOString(),
                             usuario: userName,
                             acao: isRefazer ? "REFEITO_IMAGEM" : "GERADO_IMAGEM",
-                            titulo: isRefazer 
-                                ? `Artes Refeitas (${layoutNome})` 
+                            titulo: isRefazer
+                                ? `Artes Refeitas (${layoutNome})`
                                 : `Artes Geradas (1ª versão - ${layoutNome})`,
-                            detalhes: `Modelo: ${layoutNome} | Total Linhas na Tabela: ${totalLinhasTabela}\n\nCampos preenchidos:\n${resumoCampos}`,
+                            detalhes: `Modelo: ${layoutNome} | Total Linhas na Tabela: ${totalLinhasVeiculo}\n\nCampos preenchidos:\n${resumoCampos}`,
                             metadata: {
                                 modelo: layoutNome,
-                                totalLinhas: totalLinhasTabela,
-                                campos: camposLinha
-                            }
+                                totalLinhas: totalLinhasVeiculo,
+                                campos: camposLinha,
+                            },
                         };
 
-                        await supabase.from('VeiculoOperador').update({ 
-                            dados: updatedDados, 
-                            design_state: row,
-                            historico: [...prevHist, newEntry]
-                        }).eq('id', row._vehicleId);
+                        await supabase
+                            .from('VeiculoOperador')
+                            .update({
+                                dados: updatedDados,
+                                design_state: designStatePayload,
+                                historico: [...prevHist, newEntry],
+                            })
+                            .eq('id', group.key);
                     }
-                } else if (row._clickupTaskId) {
-                    // Create new record for imported task so we can track it later
-                    const newDados: any = {};
-                    activeColumns.forEach((c: any) => {
-                        if (row[c.id] !== undefined) {
-                            newDados[c.name] = row[c.id];
-                        }
-                    });
-                    
-                    const layoutNome = activeLayout?.nome || "Padrão";
-                    const historicoInicial = [{
-                        data: new Date().toISOString(),
-                        usuario: userName,
-                        acao: "GERADO_IMAGEM",
-                        titulo: `Artes Geradas (1ª versão - ${layoutNome})`,
-                        detalhes: `Importado diretamente do ClickUp (${row._clickupTaskId}) | Modelo: ${layoutNome}\n\nCampos preenchidos:\n${resumoCampos}`,
-                        metadata: {
-                            modelo: layoutNome,
-                            totalLinhas: totalLinhasTabela,
-                            campos: camposLinha
-                        }
-                    }];
+                } else {
+                    const newDados = mergeGroupDados({}, orderedRows);
+                    const historicoInicial = [
+                        {
+                            data: new Date().toISOString(),
+                            usuario: userName,
+                            acao: "GERADO_IMAGEM",
+                            titulo: `Artes Geradas (1ª versão - ${layoutNome})`,
+                            detalhes: `Importado diretamente do ClickUp (${group.key}) | Modelo: ${layoutNome} | Total Linhas na Tabela: ${totalLinhasVeiculo}\n\nCampos preenchidos:\n${resumoCampos}`,
+                            metadata: {
+                                modelo: layoutNome,
+                                totalLinhas: totalLinhasVeiculo,
+                                campos: camposLinha,
+                            },
+                        },
+                    ];
 
                     await supabase.from('VeiculoOperador').insert({
                         clienteId: activeClient.id,
-                        clickupTaskId: row._clickupTaskId,
+                        clickupTaskId: group.key,
                         dados: newDados,
-                        design_state: row,
+                        design_state: designStatePayload,
                         importado: false,
-                        historico: historicoInicial
+                        historico: historicoInicial,
                     });
                 }
             }

@@ -1,6 +1,7 @@
 "use server";
 import { supabase } from "@/lib/supabase";
 import { revalidatePath } from "next/cache";
+import { syncDadosIntoDesignState } from "@/lib/designState";
 
 export type VeiculoLogEntry = {
     data: string; // ISO string
@@ -81,25 +82,22 @@ export async function updateVeiculoDadosAction(id: string, novosDados: any, usua
             .eq("id", id)
             .single();
 
-        let updatedDesignState = current?.design_state ? { ...current.design_state } : null;
+        let updatedDesignState = current?.design_state ?? null;
 
         if (updatedDesignState && current?.clienteId) {
             const { data: client } = await supabase
                 .from("clientes")
-                .select("columns")
+                .select("columns, layouts")
                 .eq("id", current.clienteId)
                 .single();
 
-            if (client && client.columns) {
-                client.columns.forEach((col: any) => {
-                    if (col.type !== "image" && col.type !== "checkbox") {
-                        if (novosDados[col.name] !== undefined) {
-                            updatedDesignState[col.id] = novosDados[col.name];
-                        } else if (novosDados[col.id] !== undefined) {
-                            updatedDesignState[col.id] = novosDados[col.id];
-                        }
-                    }
-                });
+            if (client) {
+                updatedDesignState = syncDadosIntoDesignState(
+                    updatedDesignState,
+                    novosDados,
+                    client,
+                    id
+                );
             }
         }
 
