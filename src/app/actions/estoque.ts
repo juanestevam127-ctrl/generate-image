@@ -1316,6 +1316,128 @@ export async function fetchAccentoInventoryAction(clientId: string) {
     }
 }
 
+export async function fetchProsperitaXmlInventoryAction(clientId: string) {
+    try {
+        const { data: client, error } = await supabase
+            .from("clientes")
+            .select("integracao_tipo, revenda_mais_url, boom_url")
+            .eq("id", clientId)
+            .single();
+
+        if (error) throw error;
+
+        if (client.integracao_tipo !== "XML_PROSPERITA") {
+            return { success: false, error: "Cliente não possui integração XML Estoque (Prosperità / Fecho) configurada." };
+        }
+
+        const url = (client.revenda_mais_url || client.boom_url || "").trim();
+        if (!url) {
+            return { success: false, error: "URL do XML de estoque não configurada para este cliente." };
+        }
+
+        const res = await fetch(url, {
+            method: "GET",
+            headers: {
+                accept: "application/xml, text/xml, */*",
+            },
+            cache: "no-store",
+        });
+
+        if (!res.ok) {
+            return { success: false, error: `Falha ao buscar XML de estoque: HTTP ${res.status}` };
+        }
+
+        const xmlData = await res.text();
+        const parser = new XMLParser({
+            ignoreAttributes: false,
+            attributeNamePrefix: "@_",
+            parseAttributeValue: false,
+            parseTagValue: false,
+        });
+        const parsed = parser.parse(xmlData);
+
+        const rawVehicles = parsed?.estoque?.veiculo;
+        if (!rawVehicles) {
+            return { success: true, data: [] };
+        }
+
+        const list: any[] = Array.isArray(rawVehicles) ? rawVehicles : [rawVehicles];
+
+        const getText = (val: any): string => {
+            if (val === undefined || val === null) return "";
+            if (typeof val === "object") {
+                return String(val["#text"] ?? "").trim();
+            }
+            return String(val).trim();
+        };
+
+        const vehicles = list.map((v: any) => {
+            // Extrai e ordena fotos pelo atributo ordem
+            let rawFotos = v?.fotos?.foto ?? [];
+            if (!Array.isArray(rawFotos)) rawFotos = rawFotos ? [rawFotos] : [];
+
+            const sortedFotos = rawFotos
+                .map((f: any, idx: number) => {
+                    const ordem = typeof f === "object" && f !== null ? Number(f["@_ordem"] || idx + 1) : idx + 1;
+                    const link = getText(f).replace(/&amp;/g, "&");
+                    return { ordem: isNaN(ordem) ? idx + 1 : ordem, link };
+                })
+                .filter((f: { link: string }) => f.link.startsWith("http://") || f.link.startsWith("https://"))
+                .sort((a: { ordem: number }, b: { ordem: number }) => a.ordem - b.ordem);
+
+            const pictures = sortedFotos.map((f: { link: string }, idx: number) => ({
+                Link: f.link,
+                Principal: idx === 0 ? "true" : "false",
+            }));
+
+            const yearFab = getText(v.ano_fabricacao);
+            const yearMod = getText(v.ano_modelo);
+            const year =
+                yearFab && yearMod
+                    ? yearFab === yearMod
+                        ? yearMod
+                        : `${yearFab}/${yearMod}`
+                    : yearMod || yearFab || "";
+
+            const rawPreco = getText(v.preco);
+            const saleValue = parseFloat(rawPreco.replace(",", ".").replace(/[^0-9.]/g, "")) || 0;
+            const km = parseInt(getText(v.km).replace(/\D/g, ""), 10) || 0;
+            const plate = getText(v.placa);
+            const categoriaRaw = getText(v.categoria);
+            const subCategoryName = categoriaRaw
+                ? categoriaRaw.charAt(0).toUpperCase() + categoriaRaw.slice(1).toLowerCase()
+                : "Veículo";
+            const situacao = getText(v.situacao).toLowerCase();
+
+            return {
+                vehicleExternalKey: getText(v.id) || crypto.randomUUID(),
+                markName: getText(v.marca) || "N/A",
+                modelName: getText(v.modelo) || getText(v.titulo) || "N/A",
+                versionName: getText(v.versao) || "",
+                year,
+                km,
+                saleValue,
+                color: getText(v.cor) || "N/A",
+                transmissionName: getText(v.cambio) || "N/A",
+                fuelName: getText(v.combustivel) || "N/A",
+                plate,
+                finalPlate: plate ? plate.slice(-1) : "",
+                subCategoryName,
+                description: getText(v.descricao),
+                urlAnuncio: getText(v.link) || null,
+                itemJs: JSON.stringify([]),
+                pictureJs: JSON.stringify(pictures),
+                _estoqueStatus: situacao === "disponivel" || !situacao ? "ativo" : situacao,
+            };
+        });
+
+        return { success: true, data: vehicles };
+    } catch (e: any) {
+        console.error("fetchProsperitaXmlInventoryAction error:", e);
+        return { success: false, error: e.message || "Erro desconhecido ao carregar estoque XML." };
+    }
+}
+
 export async function importEstoqueVehiclesAction(params: {
     clienteId: string;
     items: Array<{

@@ -1063,6 +1063,7 @@ export function ClientManager() {
                                     <option value="NOCODB">NocoDB</option>
                                     <option value="WEBMOTORS">WebMotors (n8n)</option>
                                     <option value="ACCENTO">Accento ERP (Catálogo JSON)</option>
+                                    <option value="XML_PROSPERITA">XML Estoque (Prosperità / Fecho)</option>
                                 </select>
                             </div>
 
@@ -1337,6 +1338,24 @@ export function ClientManager() {
                                             className="bg-slate-900 border-slate-700 text-white font-mono text-xs"
                                         />
                                         <p className="text-xs text-muted-foreground mt-1">URL pública da API do Accento ERP que retorna os veículos em JSON.</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {integracaoTipo === "XML_PROSPERITA" && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                    <div className="md:col-span-2">
+                                        <h4 className="font-semibold text-sm text-indigo-300 mb-2">Configuração XML Estoque (Prosperità / Fecho)</h4>
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-medium mb-1">URL do XML de Estoque (GET)</label>
+                                        <Input
+                                            value={revendaMaisUrl}
+                                            onChange={(e) => setRevendaMaisUrl(e.target.value)}
+                                            placeholder="https://prosperitacollection.com.br/estoque.xml"
+                                            className="bg-slate-900 border-slate-700 text-white font-mono text-xs"
+                                        />
+                                        <p className="text-xs text-muted-foreground mt-1">URL pública do feed XML no padrão &lt;estoque&gt;&lt;veiculo&gt;.</p>
                                     </div>
                                 </div>
                             )}

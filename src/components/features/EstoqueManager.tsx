@@ -12,6 +12,7 @@ import {
     fetchNocoDbInventoryAction,
     fetchWebMotorsInventoryAction,
     fetchAccentoInventoryAction,
+    fetchProsperitaXmlInventoryAction,
     importEstoqueVehiclesAction,
     linkEstoqueVehicleToClickupAction,
     unlinkEstoqueVehicleAction
@@ -303,6 +304,13 @@ export function EstoqueManager() {
                     fetchedList = result.data;
                 } else {
                     setError(result.error || "Erro ao sincronizar estoque Accento ERP.");
+                }
+            } else if (client?.integracaoTipo === "XML_PROSPERITA") {
+                const result = await fetchProsperitaXmlInventoryAction(selectedClientId);
+                if (result.success && result.data) {
+                    fetchedList = result.data;
+                } else {
+                    setError(result.error || "Erro ao sincronizar estoque XML.");
                 }
             } else {
                 setError("Integração não suportada ainda.");
