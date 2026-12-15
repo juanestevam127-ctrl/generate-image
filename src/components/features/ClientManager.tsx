@@ -305,7 +305,7 @@ export function ClientManager() {
     const handleSave = async () => {
         if (!name) return alert("Preencha o nome do cliente");
 
-        const FIXED_WEBHOOK = "https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens";
+        const FIXED_WEBHOOK = "https://wordpress-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens";
 
         const cleanedExtras = extraSocialAccounts
             .filter(a => a.nome.trim() || a.facebookId.trim() || a.instagramId.trim() || a.token.trim())

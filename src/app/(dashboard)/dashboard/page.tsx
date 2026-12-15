@@ -41,7 +41,7 @@ export default function DashboardPage() {
     const [selectedClientId, setSelectedClientId] = useState<string>("");
     const [selectedLayoutId, setSelectedLayoutId] = useState<string>("");
     const [useTestWebhook, setUseTestWebhook] = useState<boolean>(true);
-    const [customTestWebhook, setCustomTestWebhook] = useState<string>("https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens");
+    const [customTestWebhook, setCustomTestWebhook] = useState<string>("https://wordpress-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens");
     const [tableData, setTableData] = useState<Record<string, any>[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
@@ -834,7 +834,7 @@ export default function DashboardPage() {
                 timestamp: new Date().toISOString()
             };
 
-            const FIXED_WEBHOOK_URL = "https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens";
+            const FIXED_WEBHOOK_URL = "https://wordpress-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens";
             const targetWebhookUrl = (useTestWebhook && customTestWebhook.trim())
                 ? customTestWebhook.trim()
                 : FIXED_WEBHOOK_URL;

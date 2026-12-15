@@ -106,7 +106,7 @@ export default function ResizePage() {
             // Step 2: Send to N8N Webhook
             setStatusMessage("Processando com IA (Aguardando Webhook)...");
 
-            const webhookUrl = "https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/imagens-ia";
+            const webhookUrl = "https://wordpress-n8n-webhook.5rqumh.easypanel.host/webhook/imagens-ia";
 
             // Generate a unique Request ID to prevent webhook response mixups on concurrency
             const currentRequestId = `req-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;

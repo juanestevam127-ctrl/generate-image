@@ -140,7 +140,7 @@ export default function SoldDashboardPage() {
             };
 
 
-            const FIXED_WEBHOOK_URL = "https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens";
+            const FIXED_WEBHOOK_URL = "https://wordpress-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens";
             const targetWebhookUrl = FIXED_WEBHOOK_URL;
 
             console.log("2. Sending to proxy API...", targetWebhookUrl);
