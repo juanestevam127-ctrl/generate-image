@@ -51,6 +51,7 @@ export function ClientManager() {
     const [clickupTarefaId, setClickupTarefaId] = useState("");
     const [webhookStoriesSegQuarSex, setWebhookStoriesSegQuarSex] = useState("");
     const [integracaoTipo, setIntegracaoTipo] = useState("none");
+    const [olxAuth, setOlxAuth] = useState("");
     const [bndvExternalKey, setBndvExternalKey] = useState("");
     const [bndvPassword, setBndvPassword] = useState("");
     const [bndvCustomerKey, setBndvCustomerKey] = useState("");
@@ -171,6 +172,7 @@ export function ClientManager() {
         setIdClickup("");
         setWebhookStoriesSegQuarSex("");
         setIntegracaoTipo("none");
+        setOlxAuth("");
         setBndvExternalKey("");
         setBndvPassword("");
         setBndvCustomerKey("");
@@ -232,6 +234,7 @@ export function ClientManager() {
         setClickupTarefaId(client.clickupTarefaId || "");
         setWebhookStoriesSegQuarSex(client.webhookStoriesSegQuarSex || "");
         setIntegracaoTipo(client.integracaoTipo || "none");
+        setOlxAuth(client.olxAuth || "");
         setBndvExternalKey(client.bndvExternalKey || "");
         setBndvPassword(client.bndvPassword || "");
         setBndvCustomerKey(client.bndvCustomerKey || "");
@@ -353,6 +356,7 @@ export function ClientManager() {
             clickupTarefaId,
             webhookStoriesSegQuarSex: "",
             integracaoTipo,
+            olxAuth,
             bndvExternalKey,
             bndvPassword,
             bndvCustomerKey,
@@ -1064,6 +1068,7 @@ export function ClientManager() {
                                     <option value="WEBMOTORS">WebMotors (n8n)</option>
                                     <option value="ACCENTO">Accento ERP (Catálogo JSON)</option>
                                     <option value="XML_PROSPERITA">XML Estoque (Prosperità / Fecho)</option>
+                                    <option value="OLX">OLX (Cache Diário + n8n)</option>
                                 </select>
                             </div>
 
@@ -1338,6 +1343,26 @@ export function ClientManager() {
                                             className="bg-slate-900 border-slate-700 text-white font-mono text-xs"
                                         />
                                         <p className="text-xs text-muted-foreground mt-1">URL pública da API do Accento ERP que retorna os veículos em JSON.</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {integracaoTipo === "OLX" && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-black/20 p-4 rounded-md border border-white/10 mt-4">
+                                    <div className="md:col-span-2">
+                                        <h4 className="font-semibold text-sm text-primary mb-1">Configuração OLX (via n8n + Cache Diário)</h4>
+                                        <p className="text-xs text-muted-foreground">
+                                            O estoque é atualizado automaticamente todos os dias às 05:00 e fica salvo para leitura instantânea.
+                                        </p>
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-medium mb-1">Auth OLX *</label>
+                                        <Input
+                                            value={olxAuth}
+                                            onChange={(e) => setOlxAuth(e.target.value)}
+                                            placeholder="Cole aqui o token/auth da loja na OLX"
+                                            className="bg-black/40 border-white/20 text-white font-mono text-xs"
+                                        />
                                     </div>
                                 </div>
                             )}

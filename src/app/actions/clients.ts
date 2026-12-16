@@ -74,6 +74,7 @@ export async function addClientAction(data: any) {
         webhook_stories_seg_quar_sex: data.webhookStoriesSegQuarSex,
         stories_quarta_sexta_domingo: data.storiesQuartaSextaDomingo ?? false,
         integracao_tipo: data.integracaoTipo,
+        olx_auth: data.olxAuth,
         bndv_external_key: data.bndvExternalKey,
         bndv_password: data.bndvPassword,
         bndv_customer_key: data.bndvCustomerKey,
@@ -131,6 +132,7 @@ export async function updateClientAction(id: string, updates: any) {
     if (updates.webhookStoriesSegQuarSex !== undefined) dbUpdates.webhook_stories_seg_quar_sex = updates.webhookStoriesSegQuarSex;
     if (updates.storiesQuartaSextaDomingo !== undefined) dbUpdates.stories_quarta_sexta_domingo = updates.storiesQuartaSextaDomingo;
     if (updates.integracaoTipo !== undefined) dbUpdates.integracao_tipo = updates.integracaoTipo;
+    if (updates.olxAuth !== undefined) dbUpdates.olx_auth = updates.olxAuth;
     if (updates.bndvExternalKey !== undefined) dbUpdates.bndv_external_key = updates.bndvExternalKey;
     if (updates.bndvPassword !== undefined) dbUpdates.bndv_password = updates.bndvPassword;
     if (updates.bndvCustomerKey !== undefined) dbUpdates.bndv_customer_key = updates.bndvCustomerKey;

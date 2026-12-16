@@ -1837,3 +1837,129 @@ export async function unlinkEstoqueVehicleAction(params: {
         return { success: false, error: e.message || "Erro ao desvincular veículo." };
     }
 }
+
+export async function fetchOlxInventoryAction(clientId: string) {
+    try {
+        const { data: client, error } = await supabase
+            .from("clientes")
+            .select("id, name, integracao_tipo, olx_auth, olx_status_sync, olx_ultima_atualizacao, olx_estoque_cache")
+            .eq("id", clientId)
+            .single();
+
+        if (error || !client) {
+            return { success: false, error: "Cliente não encontrado." };
+        }
+        if (client.integracao_tipo !== "OLX") {
+            return { success: false, error: "Cliente não possui integração OLX configurada." };
+        }
+
+        let rawList: any[] = [];
+        if (client.olx_estoque_cache) {
+            try {
+                const parsed = typeof client.olx_estoque_cache === "string"
+                    ? JSON.parse(client.olx_estoque_cache)
+                    : client.olx_estoque_cache;
+                if (Array.isArray(parsed)) rawList = parsed;
+            } catch {
+                rawList = [];
+            }
+        }
+
+        const vehicles = rawList.map((v: any) => {
+            const rawFotos = Array.isArray(v.fotos) ? v.fotos : [];
+            const pictures = rawFotos
+                .filter((u: any) => typeof u === "string" && (u.startsWith("http://") || u.startsWith("https://")))
+                .map((u: string, idx: number) => ({
+                    Link: u,
+                    Principal: idx === 0 ? "true" : "false",
+                }));
+
+            const saleValue = typeof v.preco === "number"
+                ? v.preco
+                : parseFloat(String(v.preco || "0").replace(",", ".").replace(/[^0-9.]/g, "")) || 0;
+            const km = typeof v.km === "number"
+                ? v.km
+                : parseInt(String(v.km || "0").replace(/\D/g, ""), 10) || 0;
+
+            return {
+                vehicleExternalKey: String(v.list_id || v.id || crypto.randomUUID()),
+                markName: String(v.marca || "N/A").trim(),
+                modelName: String(v.modelo || v.titulo || "N/A").trim(),
+                versionName: String(v.versao || "").trim(),
+                year: String(v.ano || "").trim(),
+                km,
+                saleValue,
+                color: String(v.cor || "N/A").trim(),
+                transmissionName: String(v.cambio || "").trim(),
+                fuelName: String(v.combustivel || "").trim(),
+                plate: v.final_placa ? `Final ${v.final_placa}` : "",
+                subCategoryName: "OLX",
+                observations: String(v.descricao || "").trim(),
+                pictures,
+                isActive: true,
+                _raw: v,
+            };
+        });
+
+        return {
+            success: true,
+            data: vehicles,
+            olxStatusSync: client.olx_status_sync || "idle",
+            olxUltimaAtualizacao: client.olx_ultima_atualizacao || null,
+        };
+    } catch (e: any) {
+        console.error("fetchOlxInventoryAction error:", e);
+        return { success: false, error: e.message || "Erro ao carregar estoque OLX salvo." };
+    }
+}
+
+export async function triggerOlxSyncAction(clientId: string, callbackBaseUrl?: string) {
+    try {
+        const { data: client, error } = await supabase
+            .from("clientes")
+            .select("id, name, integracao_tipo, olx_auth, olx_status_sync")
+            .eq("id", clientId)
+            .single();
+
+        if (error || !client) {
+            return { success: false, error: "Cliente não encontrado." };
+        }
+        if (!client.olx_auth || !String(client.olx_auth).trim()) {
+            return { success: false, error: "Campo Auth da OLX não está configurado neste cliente." };
+        }
+
+        const baseUrl = (callbackBaseUrl || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+        const callbackUrl = `${baseUrl}/api/webhooks/olx-estoque`;
+
+        await supabase
+            .from("clientes")
+            .update({ olx_status_sync: "atualizando" })
+            .eq("id", client.id);
+
+        const res = await fetch("https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-olx", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                cliente: client.name,
+                auth: client.olx_auth,
+                callback_url: callbackUrl,
+            }),
+        });
+
+        if (!res.ok) {
+            await supabase
+                .from("clientes")
+                .update({ olx_status_sync: "erro" })
+                .eq("id", client.id);
+            return { success: false, error: `Falha ao acionar webhook OLX (HTTP ${res.status}).` };
+        }
+
+        return {
+            success: true,
+            message: "Atualização solicitada! Pode levar de 10 a 20 minutos dependendo da quantidade de veículos.",
+        };
+    } catch (e: any) {
+        console.error("triggerOlxSyncAction error:", e);
+        return { success: false, error: e.message || "Erro ao solicitar atualização da OLX." };
+    }
+}

@@ -98,6 +98,7 @@ export interface Client {
     webhookStoriesSegQuarSex?: string;
     storiesQuartaSextaDomingo?: boolean;
     integracaoTipo?: string;
+    olxAuth?: string;
     bndvExternalKey?: string;
     bndvPassword?: string;
     bndvCustomerKey?: string;
@@ -227,6 +228,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                     webhookStoriesSegQuarSex: c.webhook_stories_seg_quar_sex,
                     storiesQuartaSextaDomingo: c.stories_quarta_sexta_domingo ?? false,
                     integracaoTipo: c.integracao_tipo,
+                    olxAuth: c.olx_auth,
                     bndvExternalKey: c.bndv_external_key,
                     bndvPassword: c.bndv_password,
                     bndvCustomerKey: c.bndv_customer_key,
@@ -407,6 +409,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             webhookStoriesSegQuarSex: result.data.webhook_stories_seg_quar_sex,
             storiesQuartaSextaDomingo: result.data.stories_quarta_sexta_domingo ?? false,
             integracaoTipo: result.data.integracao_tipo,
+            olxAuth: result.data.olx_auth,
             bndvExternalKey: result.data.bndv_external_key,
             bndvPassword: result.data.bndv_password,
             bndvCustomerKey: result.data.bndv_customer_key,

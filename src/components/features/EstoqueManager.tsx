@@ -13,6 +13,8 @@ import {
     fetchWebMotorsInventoryAction,
     fetchAccentoInventoryAction,
     fetchProsperitaXmlInventoryAction,
+    fetchOlxInventoryAction,
+    triggerOlxSyncAction,
     importEstoqueVehiclesAction,
     linkEstoqueVehicleToClickupAction,
     unlinkEstoqueVehicleAction
@@ -49,6 +51,9 @@ export function EstoqueManager() {
     const [isLoading, setIsLoading] = useState(false);
     const [vehicles, setVehicles] = useState<any[]>([]);
     const [error, setError] = useState<string | null>(null);
+    const [olxStatusSync, setOlxStatusSync] = useState<string>("idle");
+    const [olxUltimaAtualizacao, setOlxUltimaAtualizacao] = useState<string | null>(null);
+    const [isTriggeringOlx, setIsTriggeringOlx] = useState(false);
     const [selectedVehicle, setSelectedVehicle] = useState<any | null>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [downloadingSingle, setDownloadingSingle] = useState<number | null>(null);
@@ -311,6 +316,15 @@ export function EstoqueManager() {
                     fetchedList = result.data;
                 } else {
                     setError(result.error || "Erro ao sincronizar estoque XML.");
+                }
+            } else if (client?.integracaoTipo === "OLX") {
+                const result = await fetchOlxInventoryAction(selectedClientId);
+                if (result.success && result.data) {
+                    fetchedList = result.data;
+                    setOlxStatusSync(result.olxStatusSync || "idle");
+                    setOlxUltimaAtualizacao(result.olxUltimaAtualizacao || null);
+                } else {
+                    setError(result.error || "Erro ao carregar estoque OLX salvo.");
                 }
             } else {
                 setError("Integração não suportada ainda.");
@@ -590,6 +604,52 @@ export function EstoqueManager() {
                             >
                                 {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
                                 Sincronizar Estoque
+                            </Button>
+                        </div>
+                    )}
+
+                    {activeClient?.integracaoTipo === "OLX" && (
+                        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-blue-500/30 bg-blue-950/40 px-4 py-3 text-xs">
+                            <div className="flex flex-col gap-0.5">
+                                <span className="font-bold text-blue-200">
+                                    Estoque OLX em Cache (atualizado automaticamente às 05:00)
+                                </span>
+                                <span className="text-blue-300/90">
+                                    {olxUltimaAtualizacao
+                                        ? `Última atualização: ${new Date(olxUltimaAtualizacao).toLocaleString("pt-BR")}`
+                                        : "Ainda não foi sincronizado nenhuma vez."}
+                                    {olxStatusSync === "atualizando" && " • Atualização em andamento..."}
+                                </span>
+                            </div>
+                            <Button
+                                type="button"
+                                disabled={isTriggeringOlx || olxStatusSync === "atualizando"}
+                                onClick={async () => {
+                                    if (!selectedClientId) return;
+                                    setIsTriggeringOlx(true);
+                                    try {
+                                        const origin = typeof window !== "undefined" ? window.location.origin : undefined;
+                                        const res = await triggerOlxSyncAction(selectedClientId, origin);
+                                        if (res.success) {
+                                            setOlxStatusSync("atualizando");
+                                            alert(res.message || "Atualização solicitada! Pode levar de 10 a 20 minutos.");
+                                        } else {
+                                            alert(res.error || "Erro ao solicitar atualização da OLX.");
+                                        }
+                                    } finally {
+                                        setIsTriggeringOlx(false);
+                                    }
+                                }}
+                                className="bg-blue-600 hover:bg-blue-500 text-white shrink-0"
+                            >
+                                {(isTriggeringOlx || olxStatusSync === "atualizando") ? (
+                                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                                ) : (
+                                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                                )}
+                                {olxStatusSync === "atualizando"
+                                    ? "Atualizando na OLX (10-20 min)..."
+                                    : "Não encontrou o veículo? Atualizar estoque"}
                             </Button>
                         </div>
                     )}
