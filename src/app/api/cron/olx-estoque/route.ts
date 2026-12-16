@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
         const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "localhost:3000";
         const proto = req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
         const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${proto}://${host}`;
-        const callbackUrl = `${baseUrl.replace(/\/$/, "")}/api/webhooks/olx-estoque`;
+        const baseCallbackUrl = `${baseUrl.replace(/\/$/, "")}/api/webhooks/olx-estoque`;
 
         const { data: clients, error } = await supabase
             .from("clientes")
@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
                     .update({ olx_status_sync: "atualizando" })
                     .eq("id", client.id);
 
+                const callbackUrl = `${baseCallbackUrl}?cliente=${encodeURIComponent(client.name)}&auth=${encodeURIComponent(client.olx_auth)}`;
                 const res = await fetch(OLX_WEBHOOK_URL, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },

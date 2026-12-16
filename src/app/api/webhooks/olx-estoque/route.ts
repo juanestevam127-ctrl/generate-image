@@ -18,6 +18,9 @@ export async function POST(req: NextRequest) {
 
         if (Array.isArray(rawBody)) {
             vehicles = rawBody;
+            if (!clienteName && rawBody[0]?.loja) {
+                clienteName = String(rawBody[0].loja);
+            }
         } else if (rawBody && typeof rawBody === "object") {
             clienteName = rawBody.cliente || rawBody.client || clienteName;
             authToken = rawBody.auth || rawBody.olx_auth || authToken;

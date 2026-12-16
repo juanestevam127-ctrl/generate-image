@@ -1929,7 +1929,7 @@ export async function triggerOlxSyncAction(clientId: string, callbackBaseUrl?: s
         }
 
         const baseUrl = (callbackBaseUrl || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
-        const callbackUrl = `${baseUrl}/api/webhooks/olx-estoque`;
+        const callbackUrl = `${baseUrl}/api/webhooks/olx-estoque?cliente=${encodeURIComponent(client.name)}&auth=${encodeURIComponent(client.olx_auth)}`;
 
         await supabase
             .from("clientes")
