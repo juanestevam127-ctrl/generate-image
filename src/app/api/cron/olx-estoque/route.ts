@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json({
             success: true,
-            callback_url: callbackUrl,
+            callback_url: baseCallbackUrl,
             disparados: results.length,
             results,
         });
