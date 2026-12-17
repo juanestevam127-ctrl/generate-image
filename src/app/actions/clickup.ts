@@ -115,19 +115,32 @@ export async function createClickupTaskAction(params: {
             custom_fields
         };
 
-        const res = await fetch(`https://api.clickup.com/api/v2/list/${GOS_LIST_ID}/task`, {
-            method: 'POST',
-            headers: {
-                'Authorization': CLICKUP_TOKEN,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(body)
-        });
+        let res: Response | null = null;
+        let errText = "";
+        for (let attempt = 0; attempt < 3; attempt++) {
+            res = await fetch(`https://api.clickup.com/api/v2/list/${GOS_LIST_ID}/task`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': CLICKUP_TOKEN,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(body)
+            });
 
-        if (!res.ok) {
-            const errText = await res.text();
-            console.error("ClickUp Create Error:", res.status, errText);
-            throw new Error(`Falha ao criar tarefa no ClickUp (HTTP ${res.status}): ${errText.slice(0, 300)}`);
+            if (res.ok) break;
+            errText = await res.text();
+            if (res.status === 429 && attempt < 2) {
+                const waitMs = (attempt + 1) * 4000;
+                console.warn(`ClickUp 429 Rate Limit, aguardando ${waitMs}ms antes de tentar novamente...`);
+                await new Promise((r) => setTimeout(r, waitMs));
+                continue;
+            }
+            break;
+        }
+
+        if (!res || !res.ok) {
+            console.error("ClickUp Create Error:", res?.status, errText);
+            throw new Error(`Falha ao criar tarefa no ClickUp (HTTP ${res?.status ?? 500}): ${errText.slice(0, 300)}`);
         }
 
         const data = await res.json();
