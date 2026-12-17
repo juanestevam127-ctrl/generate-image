@@ -2,7 +2,7 @@
 import { supabase } from "@/lib/supabase";
 import { unstable_noStore as noStore } from "next/cache";
 
-const CLICKUP_TOKEN = process.env.CLICKUP_TOKEN || "pk_112068213_H24CB6Q9OBLJMNEMECLOHXNS7Z27HLJ6";
+const CLICKUP_TOKEN = process.env.CLICKUP_TOKEN || "pk_112068213_CLQ6BDWFSRRD83FIPFU0700PRUQ0D8GB";
 const CLIENTES_LIST_ID = "900101297340";
 const GOS_LIST_ID = "901306161617";
 
