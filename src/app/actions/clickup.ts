@@ -139,8 +139,21 @@ export async function createClickupTaskAction(params: {
         }
 
         if (!res || !res.ok) {
-            console.error("ClickUp Create Error:", res?.status, errText);
-            throw new Error(`Falha ao criar tarefa no ClickUp (HTTP ${res?.status ?? 500}): ${errText.slice(0, 300)}`);
+            console.warn("ClickUp Create Error, acionando fallback n8n:", res?.status, errText);
+            const fallbackRes = await fetch("https://wordpress-n8n-webhook.5rqumh.easypanel.host/webhook/clickup-criar-tarefa", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+
+            if (fallbackRes.ok) {
+                const fbData = await fallbackRes.json().catch(() => ({}));
+                const fbTaskId = fbData?.taskId || fbData?.id || fbData?.data?.id || fbData?.data?.taskId || "";
+                return { success: true, data: { taskId: fbTaskId } };
+            }
+
+            const fbErr = await fallbackRes.text().catch(() => "");
+            throw new Error(`Falha ao criar tarefa no ClickUp (HTTP ${res?.status ?? 500}) e no fallback n8n (HTTP ${fallbackRes.status}): ${fbErr.slice(0, 200)}`);
         }
 
         const data = await res.json();
