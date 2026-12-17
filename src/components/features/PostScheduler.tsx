@@ -905,7 +905,7 @@ export function PostScheduler({ client }: { client: Client }) {
     if (loading) {
         return (
             <div className="flex justify-center items-center h-64">
-                <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+                <Loader2 className="w-8 h-8 animate-spin text-light-primary" />
             </div>
         );
     }
@@ -1032,140 +1032,168 @@ export function PostScheduler({ client }: { client: Client }) {
     });
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div className="flex flex-wrap items-center gap-3">
-                    {/* Filtro Dinâmico de Modelos do Cliente */}
-                    <div className="flex flex-wrap bg-black/40 p-1 rounded-lg border border-indigo-500/20 gap-1">
-                        <button
-                            onClick={() => setCategoryFilter("TODOS")}
-                            className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${categoryFilter === "TODOS" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
-                        >
-                            TODOS
-                        </button>
-                        {clientModels.map(model => {
-                            const isSelected = categoryFilter === model.id;
-                            const activeColor = model.categoria === "vendido" 
-                                ? "bg-emerald-600 text-white shadow-lg" 
-                                : model.categoria === "depor" 
-                                    ? "bg-amber-600 text-white shadow-lg" 
-                                    : "bg-blue-600 text-white shadow-lg";
+        <div className="flex flex-col gap-gutter-lg">
+            {/* Filter & Format Bar */}
+            <section className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md shadow-xs">
+                {/* Model Filter Pills */}
+                <div className="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Filtrar por modelo">
+                    <button
+                        type="button"
+                        onClick={() => setCategoryFilter("TODOS")}
+                        className={`px-gutter-md py-1.5 rounded-full font-label text-label-sm transition-colors duration-state-change ${
+                            categoryFilter === "TODOS"
+                                ? "bg-[#0037B0] text-white shadow-xs"
+                                : "border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                        }`}
+                    >
+                        TODOS
+                    </button>
+                    {clientModels.map(model => {
+                        const isSelected = categoryFilter === model.id;
+                        const activeColor = model.categoria === "vendido"
+                            ? "bg-success text-white shadow-xs"
+                            : model.categoria === "depor"
+                                ? "bg-warning text-white shadow-xs"
+                                : "bg-[#0037B0] text-white shadow-xs";
 
-                            return (
-                                <button
-                                    key={model.id}
-                                    onClick={() => setCategoryFilter(model.id)}
-                                    className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all uppercase flex items-center gap-1.5 ${isSelected ? activeColor : "text-gray-400 hover:text-white"}`}
-                                >
-                                    <span>{model.icone}</span>
-                                    <span>{model.nome}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                        return (
+                            <button
+                                type="button"
+                                key={model.id}
+                                onClick={() => setCategoryFilter(model.id)}
+                                className={`inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-full font-label text-label-sm uppercase transition-colors duration-state-change ${
+                                    isSelected
+                                        ? activeColor
+                                        : "border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                                }`}
+                            >
+                                <span>{model.icone}</span>
+                                <span>{model.nome}</span>
+                            </button>
+                        );
+                    })}
+                </div>
 
-                    {/* Filtro de Formato (FEED / REELS / STORY) */}
-                    <div className="flex bg-white/5 p-1 rounded-lg border border-white/10">
+                {/* Format Switcher + New Post */}
+                <div className="flex flex-wrap items-center gap-gutter-sm">
+                    <div className="inline-flex items-center rounded border border-light-outline-variant bg-light-surface-container-low p-1 gap-1" role="group" aria-label="Formato de publicação">
                         <button
+                            type="button"
                             onClick={() => setViewFilter("FEED")}
-                            className={`px-5 py-1.5 text-xs font-bold rounded-md transition-all ${viewFilter === "FEED" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                            className={`px-gutter-md py-1 rounded font-label text-label-sm transition-colors ${
+                                viewFilter === "FEED"
+                                    ? "bg-[#0037B0] text-white shadow-xs"
+                                    : "text-light-on-surface-variant hover:bg-light-surface hover:text-light-on-surface"
+                            }`}
                         >
                             FEED
                         </button>
                         <button
+                            type="button"
                             onClick={() => setViewFilter("REELS")}
-                            className={`px-5 py-1.5 text-xs font-bold rounded-md transition-all ${viewFilter === "REELS" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                            className={`px-gutter-md py-1 rounded font-label text-label-sm transition-colors ${
+                                viewFilter === "REELS"
+                                    ? "bg-[#0037B0] text-white shadow-xs"
+                                    : "text-light-on-surface-variant hover:bg-light-surface hover:text-light-on-surface"
+                            }`}
                         >
                             REELS
                         </button>
                         <button
+                            type="button"
                             onClick={() => setViewFilter("STORY")}
-                            className={`px-5 py-1.5 text-xs font-bold rounded-md transition-all ${viewFilter === "STORY" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                            className={`px-gutter-md py-1 rounded font-label text-label-sm transition-colors ${
+                                viewFilter === "STORY"
+                                    ? "bg-[#0037B0] text-white shadow-xs"
+                                    : "text-light-on-surface-variant hover:bg-light-surface hover:text-light-on-surface"
+                            }`}
                         >
                             STORY
                         </button>
                     </div>
-                </div>
 
-                <div className="flex items-center space-x-4">
-                    <Button
+                    <button
+                        type="button"
                         onClick={() => setIsCreateModalOpen(true)}
-                        className="bg-green-500 hover:bg-green-600 text-slate-950 font-bold px-4 h-9"
+                        className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm transition-colors duration-state-change"
                     >
-                        <Plus className="w-4 h-4 mr-2" />
-                        NOVA POSTAGEM
-                    </Button>
-                    <h2 className="text-xl font-bold text-white uppercase tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">
-                        InstaFeed: {viewFilter}
-                    </h2>
+                        <Plus className="w-4 h-4" />
+                        <span>NOVA POSTAGEM</span>
+                    </button>
+
+                    <span className="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full bg-light-primary-soft text-light-on-primary-soft border border-light-secondary-container font-label text-label-sm">
+                        <span className="w-2 h-2 rounded-full bg-light-primary" />
+                        INSTAFEED: {viewFilter}
+                    </span>
                 </div>
-            </div>
+            </section>
 
             {filteredPosts.length === 0 ? (
-                <div className="text-center py-20 text-muted-foreground bg-white/5 rounded-xl border border-dashed border-white/10">
-                    <p>Nenhum conteúdo {viewFilter.toLowerCase()} disponível para este cliente.</p>
+                <div className="text-center py-16 text-light-on-surface-variant bg-light-surface rounded-md border border-dashed border-light-outline-variant">
+                    <p className="font-body text-body-md">Nenhum conteúdo {viewFilter.toLowerCase()} disponível para este cliente.</p>
                 </div>
             ) : (
-                <div className="flex flex-col items-center space-y-8">
+                <section aria-label="Postagens prontas para agendamento" className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
                     {filteredPosts.map((post) => {
                         const currentIndex = carouselIndices[post.id] || 0;
                         const totalImages = post.images.length;
 
                         return (
-                            <Card key={post.id} className="w-full max-w-[500px] bg-black border-white/10 overflow-hidden shadow-2xl">
-                                {/* Header */}
-                                <div className="p-3 flex items-center justify-between border-b border-white/5">
-                                    <div className="flex items-center space-x-3">
-                                        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-600 p-[2px]">
-                                            <div className="w-full h-full rounded-full bg-black flex items-center justify-center text-[10px] font-bold text-white">
-                                                {client.name.slice(0, 2).toUpperCase()}
-                                            </div>
+                            <article key={post.id} className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-xs">
+                                {/* Card Header */}
+                                <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                                    <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
+                                        <div className="w-10 h-10 rounded-full bg-navy-rail text-white flex items-center justify-center font-title text-title-md shrink-0">
+                                            {client.name.slice(0, 2).toUpperCase()}
                                         </div>
-                                        <div>
-                                            <div className="flex items-center gap-2">
-                                                <p className="text-sm font-bold text-white leading-none">{client.name}</p>
+                                        <div className="flex flex-col min-w-0">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <p className="font-label text-label-lg text-light-on-surface leading-tight truncate">{client.name}</p>
                                                 {(() => {
                                                     const resolved = resolvePostModel(post);
                                                     const matchType = resolved.categoria;
                                                     const badgeLabel = resolved.badgeLabel;
                                                     const badgeColor = matchType === "vendido"
-                                                        ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+                                                        ? "bg-success-container text-on-success-container border-emerald-300"
                                                         : matchType === "depor"
-                                                            ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
-                                                            : "bg-blue-500/20 text-blue-400 border-blue-500/30";
+                                                            ? "bg-warning-container text-on-warning-container border-amber-300"
+                                                            : "bg-light-primary-soft text-light-on-primary-soft border-light-secondary-container";
 
                                                     return (
-                                                        <span className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-black tracking-wider border ${badgeColor}`}>
+                                                        <span className={`text-[10px] uppercase px-2 py-0.5 rounded font-bold tracking-wide border ${badgeColor}`}>
                                                             {badgeLabel}
                                                         </span>
                                                     );
                                                 })()}
                                             </div>
-                                            <p className="text-[10px] text-gray-400 mt-1">{post.veiculo_gerado}</p>
+                                            <p className="font-body text-body-sm text-light-on-surface-variant truncate mt-0.5">{post.veiculo_gerado}</p>
                                         </div>
                                     </div>
-                                    <Button
-                                        onClick={() => handleUploadStory(post)}
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={isUploadingStory[post.id]}
-                                        className="h-8 border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/20 px-3 flex gap-2 items-center"
-                                        title="Subir imagem para o campo Stories no ClickUp"
-                                    >
-                                        {isUploadingStory[post.id] ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
-                                        <span className="hidden sm:inline">Story</span>
-                                    </Button>
-                                    <Button
-                                        onClick={() => handleOpenModal(post)}
-                                        size="sm"
-                                        className="h-8 !bg-indigo-600 hover:!bg-indigo-700 !text-white font-bold px-4"
-                                    >
-                                        Agendar
-                                    </Button>
+
+                                    <div className="flex items-center gap-gutter-xs shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleUploadStory(post)}
+                                            disabled={isUploadingStory[post.id]}
+                                            className="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors disabled:opacity-50"
+                                            title="Subir imagem para o campo Stories no ClickUp"
+                                        >
+                                            {isUploadingStory[post.id] ? <Loader2 className="w-3.5 h-3.5 animate-spin text-light-primary" /> : <Upload className="w-3.5 h-3.5 text-light-primary" />}
+                                            <span>Story</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenModal(post)}
+                                            className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm transition-colors"
+                                        >
+                                            <CalendarIcon className="w-3.5 h-3.5" />
+                                            <span>Agendar</span>
+                                        </button>
+                                    </div>
                                 </div>
 
-                                {/* Image Area */}
-                                <div className="relative aspect-square bg-zinc-900 group">
+                                {/* Art Preview Area */}
+                                <div className="relative aspect-square rounded-md overflow-hidden bg-navy-rail border border-light-outline-variant group">
                                     {post.images[currentIndex] ? (
                                         isVideo(post.images[currentIndex].imagem) ? (
                                             <video
@@ -1182,19 +1210,19 @@ export function PostScheduler({ client }: { client: Client }) {
                                             />
                                         )
                                     ) : (
-                                        <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-600 bg-zinc-900/50">
-                                            <Plus size={48} className="opacity-20 mb-2" />
-                                            <p className="text-sm font-medium opacity-50">Nenhuma imagem adicionada</p>
+                                        <div className="absolute inset-0 flex flex-col items-center justify-center text-on-navy-rail/60 bg-navy-rail">
+                                            <Plus size={44} className="opacity-30 mb-2" />
+                                            <p className="text-sm font-medium opacity-70">Nenhuma imagem adicionada</p>
                                         </div>
                                     )}
 
                                     {/* Upload Progress Overlay */}
                                     {uploadProgress[post.id] !== undefined && (
-                                        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
-                                            <Loader2 className="w-8 h-8 animate-spin text-indigo-500 mb-4" />
-                                            <div className="w-48 h-1.5 bg-white/10 rounded-full overflow-hidden mb-2">
-                                                <div 
-                                                    className="h-full bg-indigo-500 transition-all duration-300" 
+                                        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-navy-rail/85 backdrop-blur-sm">
+                                            <Loader2 className="w-8 h-8 animate-spin text-white mb-4" />
+                                            <div className="w-48 h-1.5 bg-white/20 rounded-full overflow-hidden mb-2">
+                                                <div
+                                                    className="h-full bg-white transition-all duration-300"
                                                     style={{ width: `${uploadProgress[post.id]}%` }}
                                                 />
                                             </div>
@@ -1207,14 +1235,16 @@ export function PostScheduler({ client }: { client: Client }) {
                                     {totalImages > 1 && (
                                         <>
                                             <button
+                                                type="button"
                                                 onClick={() => prevImage(post.id, totalImages)}
-                                                className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                                                className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-navy-rail/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-navy-rail"
                                             >
                                                 {"<"}
                                             </button>
                                             <button
+                                                type="button"
                                                 onClick={() => nextImage(post.id, totalImages)}
-                                                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                                                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-navy-rail/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-navy-rail"
                                             >
                                                 {">"}
                                             </button>
@@ -1226,17 +1256,19 @@ export function PostScheduler({ client }: { client: Client }) {
                                             {totalImages > 1 && (
                                                 <>
                                                     <button
+                                                        type="button"
                                                         onClick={() => moveImage(post.id, currentIndex, currentIndex - 1)}
                                                         disabled={currentIndex === 0}
-                                                        className="w-8 h-8 bg-black/70 text-white rounded-full flex items-center justify-center disabled:opacity-30 hover:bg-black/90"
+                                                        className="w-8 h-8 bg-navy-rail/80 text-white rounded-full flex items-center justify-center disabled:opacity-30 hover:bg-navy-rail"
                                                         title="Mover para trás"
                                                     >
                                                         <MoveUp size={14} className="-rotate-90" />
                                                     </button>
                                                     <button
+                                                        type="button"
                                                         onClick={() => moveImage(post.id, currentIndex, currentIndex + 1)}
                                                         disabled={currentIndex === totalImages - 1}
-                                                        className="w-8 h-8 bg-black/70 text-white rounded-full flex items-center justify-center disabled:opacity-30 hover:bg-black/90"
+                                                        className="w-8 h-8 bg-navy-rail/80 text-white rounded-full flex items-center justify-center disabled:opacity-30 hover:bg-navy-rail"
                                                         title="Mover para frente"
                                                     >
                                                         <MoveDown size={14} className="-rotate-90" />
@@ -1244,8 +1276,9 @@ export function PostScheduler({ client }: { client: Client }) {
                                                 </>
                                             )}
                                             <button
+                                                type="button"
                                                 onClick={() => removeImageFromPost(post.id, currentIndex)}
-                                                className="w-8 h-8 bg-red-500/80 text-white rounded-full flex items-center justify-center hover:bg-red-500"
+                                                className="w-8 h-8 bg-light-error text-white rounded-full flex items-center justify-center hover:bg-red-700 shadow"
                                                 title="Remover item"
                                             >
                                                 <Trash2 size={14} />
@@ -1253,29 +1286,25 @@ export function PostScheduler({ client }: { client: Client }) {
                                         </div>
                                     )}
 
-                                    {/* Empty Post Placeholder */}
-                                    {/* (Moved logic above for better safety) */}
-
-                                    {/* Add Image Button */}
-
-                                    {/* Add Image Button */}
+                                    {/* Add Image / Reels Cover Button */}
                                     {((post.postType === "CARROSSEL") || (post.images.length === 0) || (post.postType === "REELS" && post.images.length < 2)) && (
-                                        <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
+                                        <div className="absolute bottom-2.5 right-2.5 opacity-90 group-hover:opacity-100 transition-opacity flex gap-2">
                                             {(post.formato === "REELS" || post.formato === "VENDIDO REELS") && (
                                                 <>
                                                     {post.images.some(img => isVideo(img.imagem)) ? (
-                                                        <button 
+                                                        <button
+                                                            type="button"
                                                             onClick={() => {
                                                                 setCoverPickerPost(post);
                                                                 setIsCoverPickerOpen(true);
                                                             }}
-                                                            className="h-10 px-4 bg-purple-600 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-purple-700 font-bold text-xs"
+                                                            className="h-9 px-3.5 bg-[#0037B0] text-white rounded-full flex items-center justify-center shadow-lg hover:bg-[#1D4ED8] font-bold text-xs"
                                                         >
                                                             CAPA REELS
                                                         </button>
                                                     ) : (
                                                         <label className="cursor-pointer">
-                                                            <div className="h-10 px-4 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-indigo-700 font-bold text-xs">
+                                                            <div className="h-9 px-3.5 bg-[#0037B0] text-white rounded-full flex items-center justify-center shadow-lg hover:bg-[#1D4ED8] font-bold text-xs">
                                                                 SÓ VÍDEO
                                                             </div>
                                                             <input
@@ -1292,8 +1321,8 @@ export function PostScheduler({ client }: { client: Client }) {
                                                 </>
                                             )}
                                             <label className="cursor-pointer">
-                                                <div className="w-10 h-10 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-indigo-700 font-bold">
-                                                    <Plus size={20} />
+                                                <div className="w-9 h-9 bg-[#0037B0] text-white rounded-full flex items-center justify-center shadow-lg hover:bg-[#1D4ED8] font-bold">
+                                                    <Plus size={18} />
                                                 </div>
                                                 <input
                                                     type="file"
@@ -1306,78 +1335,87 @@ export function PostScheduler({ client }: { client: Client }) {
                                         </div>
                                     )}
 
-                                    {/* Indicator */}
+                                    {/* Carousel Dots Indicator */}
                                     {totalImages > 1 && (
-                                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-1.5">
+                                        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex space-x-1.5">
                                             {post.images.map((_, idx) => (
                                                 <div
                                                     key={idx}
-                                                    className={`w-1.5 h-1.5 rounded-full transition-all ${idx === currentIndex ? "bg-white scale-125" : "bg-white/30"}`}
+                                                    className={`w-1.5 h-1.5 rounded-full transition-all ${idx === currentIndex ? "bg-white scale-125" : "bg-white/40"}`}
                                                 />
                                             ))}
                                         </div>
                                     )}
                                 </div>
 
-                                {/* Caption Area */}
-                                <div className="p-4 space-y-3">
-                                    <div className="flex items-center space-x-4 text-white">
-                                        <div className="font-bold flex-1">
-                                            {totalImages > 0 ? currentIndex + 1 : 0} / {totalImages} Imagem(ns)
-                                        </div>
-                                        <div className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">
-                                            {format(new Date(post.created_at), "dd MMM yyyy", { locale: ptBR })}
-                                        </div>
-                                    </div>
-
-                                    <div className="relative">
-                                        <textarea
-                                            value={post.caption}
-                                            onChange={(e) => updateCaption(post.id, e.target.value)}
-                                            placeholder="Escreva uma legenda..."
-                                            rows={4}
-                                            className="w-full bg-white/5 border border-white/10 rounded-lg text-sm text-gray-200 resize-y focus:ring-1 focus:ring-indigo-500 p-3 min-h-[100px]"
-                                        />
-                                        {savingCaptions[post.id] && (
-                                            <div className="absolute bottom-2 right-2 flex items-center space-x-1.5 px-2 py-1 bg-black/60 backdrop-blur-md rounded-md border border-white/5">
-                                                <Loader2 className="w-3 h-3 animate-spin text-white" />
-                                                <span className="text-[9px] font-bold text-white uppercase tracking-tighter">Salvando...</span>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="pt-2 border-t border-white/5 flex flex-wrap gap-2">
-                                        {post.formato === "FEED" ? (
-                                            <>
-                                                {["ESTATICA", "CARROSSEL", "REELS"].map(type => (
-                                                    <button
-                                                        key={type}
-                                                        onClick={() => updatePostType(post.id, type)}
-                                                        className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${post.postType === type ? "bg-indigo-600 text-white" : "bg-white/5 text-gray-400 hover:bg-white/10"}`}
-                                                    >
-                                                        {type}
-                                                    </button>
-                                                ))}
-                                            </>
-                                        ) : (
-                                            <>
-                                                {["IMAGEM", "VIDEO"].map(type => (
-                                                    <button
-                                                        key={type}
-                                                        onClick={() => updatePostType(post.id, type)}
-                                                        className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${post.postType === type ? "bg-indigo-600 text-white" : "bg-white/5 text-gray-400 hover:bg-white/10"}`}
-                                                    >
-                                                        {type}
-                                                    </button>
-                                                ))}
-                                            </>
-                                        )}
-                                    </div>
+                                {/* Metadata + Caption */}
+                                <div className="flex items-center justify-between">
+                                    <span className="font-label text-label-lg text-light-on-surface">
+                                        {totalImages > 0 ? currentIndex + 1 : 0}/{totalImages} Imagem(ns)
+                                    </span>
+                                    <span className="font-mono text-mono-sm text-light-on-surface-variant uppercase">
+                                        {format(new Date(post.created_at), "dd MMM yyyy", { locale: ptBR })}
+                                    </span>
                                 </div>
-                            </Card>
+
+                                <div className="relative">
+                                    <textarea
+                                        value={post.caption}
+                                        onChange={(e) => updateCaption(post.id, e.target.value)}
+                                        placeholder="Escreva uma legenda..."
+                                        rows={3}
+                                        className="w-full rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-md font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant resize-y focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none min-h-[92px]"
+                                    />
+                                    {savingCaptions[post.id] && (
+                                        <div className="absolute bottom-2 right-2 flex items-center space-x-1.5 px-2 py-1 bg-light-surface/95 rounded border border-light-outline-variant shadow-xs">
+                                            <Loader2 className="w-3 h-3 animate-spin text-light-primary" />
+                                            <span className="text-[10px] font-semibold text-light-primary uppercase">Salvando...</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Post Type Pills */}
+                                <div className="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs border-t border-light-outline-variant">
+                                    {post.formato === "FEED" ? (
+                                        <>
+                                            {["ESTATICA", "CARROSSEL", "REELS"].map(type => (
+                                                <button
+                                                    type="button"
+                                                    key={type}
+                                                    onClick={() => updatePostType(post.id, type)}
+                                                    className={`px-gutter-md py-1 rounded font-label text-label-sm transition-colors ${
+                                                        post.postType === type
+                                                            ? "bg-[#0037B0] text-white"
+                                                            : "border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                                                    }`}
+                                                >
+                                                    {type === "ESTATICA" ? "ESTÁTICA" : type}
+                                                </button>
+                                            ))}
+                                        </>
+                                    ) : (
+                                        <>
+                                            {["IMAGEM", "VIDEO"].map(type => (
+                                                <button
+                                                    type="button"
+                                                    key={type}
+                                                    onClick={() => updatePostType(post.id, type)}
+                                                    className={`px-gutter-md py-1 rounded font-label text-label-sm transition-colors ${
+                                                        post.postType === type
+                                                            ? "bg-[#0037B0] text-white"
+                                                            : "border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                                                    }`}
+                                                >
+                                                    {type === "VIDEO" ? "VÍDEO" : type}
+                                                </button>
+                                            ))}
+                                        </>
+                                    )}
+                                </div>
+                            </article>
                         );
                     })}
-                </div>
+                </section>
             )}
 
             {/* Schedule Modal */}
@@ -1390,8 +1428,8 @@ export function PostScheduler({ client }: { client: Client }) {
                 <div className="flex flex-col max-h-[calc(90vh-88px)]">
                     <div className="space-y-3.5 overflow-y-auto pr-1 flex-1 min-h-0">
                         {currentPost && (
-                            <div className="bg-white/5 p-3 rounded-lg border border-white/10 flex items-center space-x-3">
-                                <div className="w-12 h-12 rounded-md overflow-hidden bg-zinc-800 border border-white/10 shrink-0">
+                            <div className="bg-light-surface-container-low p-3 rounded-lg border border-light-outline-variant flex items-center space-x-3">
+                                <div className="w-12 h-12 rounded-md overflow-hidden bg-navy-rail border border-light-outline-variant shrink-0">
                                     {isVideo(currentPost.images[0].imagem) ? (
                                         <video src={currentPost.images[0].imagem} className="w-full h-full object-cover" />
                                     ) : (
@@ -1399,17 +1437,17 @@ export function PostScheduler({ client }: { client: Client }) {
                                     )}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Resumo do Post</p>
-                                    <p className="text-white font-bold text-sm truncate">{currentPost.veiculo_gerado}</p>
-                                    <p className="text-[11px] text-indigo-400 font-bold">{currentPost.formato} • {currentPost.postType} • {currentPost.images.length} item(ns)</p>
+                                    <p className="text-[10px] uppercase tracking-wider text-light-on-surface-variant font-semibold">Resumo do Post</p>
+                                    <p className="text-light-on-surface font-bold text-sm truncate">{currentPost.veiculo_gerado}</p>
+                                    <p className="text-[11px] text-light-primary font-bold">{currentPost.formato} • {currentPost.postType} • {currentPost.images.length} item(ns)</p>
                                 </div>
                             </div>
                         )}
 
                         {/* Seleção de Página / Conta Social */}
                         {socialAccounts.length > 1 ? (
-                            <div className="space-y-2 bg-indigo-500/10 border border-indigo-500/30 p-3 rounded-lg">
-                                <label className="text-[11px] font-bold uppercase tracking-wider text-indigo-300 block">
+                            <div className="space-y-2 bg-light-primary-soft border border-light-secondary-container p-3 rounded-lg">
+                                <label className="text-[11px] font-bold uppercase tracking-wider text-light-on-primary-soft block">
                                     Selecione a Página para Publicar *
                                 </label>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1424,23 +1462,23 @@ export function PostScheduler({ client }: { client: Client }) {
                                                 className={cn(
                                                     "w-full text-left p-2.5 rounded-md border transition-all flex flex-col justify-between gap-1",
                                                     isSelected
-                                                        ? "bg-indigo-600/30 border-indigo-400 text-white shadow-sm ring-1 ring-indigo-400/50"
-                                                        : "bg-black/30 border-white/10 text-gray-300 hover:border-indigo-500/50 hover:bg-black/50"
+                                                        ? "bg-[#0037B0] border-[#0037B0] text-white shadow-sm"
+                                                        : "bg-light-surface border-light-outline-variant text-light-on-surface hover:border-light-primary"
                                                 )}
                                             >
                                                 <div className="flex items-center justify-between gap-1.5 w-full">
                                                     <p className="text-xs font-bold truncate">{acc.nome}</p>
                                                     {hasMissingCreds ? (
-                                                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/30 shrink-0">
+                                                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-light-error-container text-light-on-error-container shrink-0">
                                                             Incompleta
                                                         </span>
                                                     ) : isSelected ? (
-                                                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-500 text-white shrink-0">
+                                                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/20 text-white shrink-0">
                                                             OK
                                                         </span>
                                                     ) : null}
                                                 </div>
-                                                <p className="text-[10px] text-gray-400 font-mono truncate">
+                                                <p className={cn("text-[10px] font-mono truncate", isSelected ? "text-blue-100" : "text-light-on-surface-variant")}>
                                                     FB: {acc.facebookId || "—"}
                                                 </p>
                                             </button>
@@ -1449,95 +1487,101 @@ export function PostScheduler({ client }: { client: Client }) {
                                 </div>
                             </div>
                         ) : socialAccounts.length === 1 ? (
-                            <div className="bg-white/5 border border-white/10 px-3 py-2 rounded-lg flex items-center justify-between text-xs">
-                                <span className="text-gray-400">Página:</span>
-                                <span className="text-indigo-300 font-semibold truncate ml-2">{socialAccounts[0].nome}</span>
+                            <div className="bg-light-surface-container-low border border-light-outline-variant px-3 py-2 rounded-lg flex items-center justify-between text-xs">
+                                <span className="text-light-on-surface-variant">Página:</span>
+                                <span className="text-light-primary font-semibold truncate ml-2">{socialAccounts[0].nome}</span>
                             </div>
                         ) : null}
 
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
-                                <label className="text-xs font-medium text-gray-300">Data</label>
-                                <Input
+                                <label className="text-xs font-semibold text-light-on-surface">Data</label>
+                                <input
                                     type="date"
                                     value={scheduleDate}
                                     onChange={(e) => setScheduleDate(e.target.value)}
-                                    className="bg-black/20 h-9 text-sm"
+                                    className="w-full rounded border border-light-outline-variant bg-light-surface-container-low h-9 px-3 text-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                                 />
                             </div>
                             <div className="space-y-1">
-                                <label className="text-xs font-medium text-gray-300">Horário</label>
-                                <Input
+                                <label className="text-xs font-semibold text-light-on-surface">Horário</label>
+                                <input
                                     type="time"
                                     value={scheduleTime}
                                     onChange={(e) => setScheduleTime(e.target.value)}
-                                    className="bg-black/20 h-9 text-sm"
+                                    className="w-full rounded border border-light-outline-variant bg-light-surface-container-low h-9 px-3 text-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                                 />
                             </div>
                         </div>
 
                         {/* Conflict Warnings */}
                         {conflicts.length > 0 && (
-                            <div className="bg-red-500/10 border border-red-500/50 p-3 rounded-lg space-y-1.5">
-                                <p className="text-red-400 text-xs font-bold uppercase tracking-wider flex items-center">
-                                    <Clock className="w-3 h-3 mr-1.5" />
+                            <div className="bg-light-error-container border border-light-error/40 p-3 rounded-lg space-y-1.5">
+                                <p className="text-light-on-error-container text-xs font-bold uppercase tracking-wider flex items-center">
+                                    <Clock className="w-3.5 h-3.5 mr-1.5" />
                                     Conflito de Horário Detectado
                                 </p>
                                 {conflicts.map((conflict, idx) => (
-                                    <p key={idx} className="text-gray-300 text-[11px] leading-relaxed">
+                                    <p key={idx} className="text-light-on-error-container text-[11px] leading-relaxed">
                                         {conflict.reason}
                                     </p>
                                 ))}
-                                <p className="text-red-400/80 text-[10px] italic">
+                                <p className="text-light-error text-[10px] font-medium">
                                     Para evitar bloqueios da Meta, escolha um horário com maior intervalo.
                                 </p>
                             </div>
                         )}
 
                         {/* Delay Info + Grupo Info compactos */}
-                        <div className="bg-indigo-500/5 border border-indigo-500/20 p-3 rounded-lg space-y-2">
+                        <div className="bg-light-surface-container-low border border-light-outline-variant p-3 rounded-lg space-y-2">
                             <div className="flex items-center justify-between text-[11px]">
-                                <span className="text-indigo-400 font-bold uppercase tracking-wider text-[10px]">Intervalos Recomendados</span>
-                                <span className="text-gray-300 font-semibold">
-                                    Divisão: <strong className="text-indigo-400">Grupo {client.divisao_developrs || "Sem Grupo"}</strong>
+                                <span className="text-light-primary font-bold uppercase tracking-wider text-[10px]">Intervalos Recomendados</span>
+                                <span className="text-light-on-surface font-semibold">
+                                    Divisão: <strong className="text-light-primary">Grupo {client.divisao_developrs || "Sem Grupo"}</strong>
                                 </span>
                             </div>
-                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-gray-400">
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-light-on-surface-variant">
                                 {Object.entries(POST_TYPE_CONFIG).filter(([key]) => ["CARROSSEL", "REELS", "ESTATICA"].includes(key)).map(([key, cfg]) => (
                                     <span key={key}>
-                                        {cfg.label}: <strong className="text-indigo-300">{cfg.delay} min</strong>
+                                        {cfg.label}: <strong className="text-light-on-surface">{cfg.delay} min</strong>
                                     </span>
                                 ))}
                             </div>
-                            <p className="text-[10px] text-gray-400/90 leading-snug pt-1 border-t border-white/5">
+                            <p className="text-[10px] text-light-on-surface-variant leading-snug pt-1.5 border-t border-light-outline-variant">
                                 Clientes do mesmo grupo compartilham a fila de postagens (respeite o intervalo acima).
                             </p>
                         </div>
                     </div>
 
-                    <div className="shrink-0 flex justify-end pt-3 mt-3 border-t border-white/10 space-x-2.5">
-                        <Button variant="ghost" size="sm" onClick={() => setIsScheduleModalOpen(false)}>Cancelar</Button>
-                        <Button
+                    <div className="shrink-0 flex justify-end pt-3 mt-3 border-t border-light-outline-variant space-x-2">
+                        <button
+                            type="button"
+                            onClick={() => setIsScheduleModalOpen(false)}
+                            className="px-3.5 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => handleSchedule(true)}
                             disabled={isScheduling}
-                            size="sm"
-                            className="!bg-indigo-600 hover:!bg-indigo-700 !text-white font-bold"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm transition-colors disabled:opacity-50"
                         >
-                            {isScheduling ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
-                            Enviar Agora
-                        </Button>
-                        <Button
+                            {isScheduling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                            <span>Enviar Agora</span>
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => handleSchedule(false)}
                             disabled={isScheduling}
-                            size="sm"
-                            className="!bg-green-400 hover:!bg-green-500 !text-slate-950 font-bold"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-success hover:bg-emerald-700 text-white font-label text-label-sm transition-colors disabled:opacity-50"
                         >
-                            {isScheduling ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarIcon className="w-4 h-4 mr-2" />}
-                            Agendar
-                        </Button>
+                            {isScheduling ? <Loader2 className="w-4 h-4 animate-spin" /> : <CalendarIcon className="w-4 h-4" />}
+                            <span>Agendar</span>
+                        </button>
                     </div>
                 </div>
-            </Modal >
+            </Modal>
 
             {/* Create Post Modal */}
             <Modal
@@ -1546,87 +1590,92 @@ export function PostScheduler({ client }: { client: Client }) {
                 title="Nova Postagem Manual"
                 className="max-w-md"
             >
-                <div className="space-y-6">
+                <div className="space-y-5">
                     <div className="space-y-4">
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-gray-300 uppercase text-[10px] tracking-wider">Veículo / Título</label>
-                            <Input
+                        <div className="space-y-1.5">
+                            <label className="font-label text-label-sm text-light-on-surface uppercase">Veículo / Título</label>
+                            <input
+                                type="text"
                                 placeholder="Ex: CRETA 2024"
                                 value={newPostVehicle}
                                 onChange={(e) => setNewPostVehicle(e.target.value)}
-                                className="bg-white/5 border-white/10"
+                                className="w-full rounded border border-light-outline-variant bg-light-surface-container-low h-10 px-3 text-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                             />
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium text-gray-300 uppercase text-[10px] tracking-wider">Formato</label>
-                                <div className="flex bg-white/5 p-1 rounded-md border border-white/10">
+                            <div className="space-y-1.5">
+                                <label className="font-label text-label-sm text-light-on-surface uppercase">Formato</label>
+                                <div className="flex bg-light-surface-container-low p-1 rounded border border-light-outline-variant gap-1">
                                     <button
+                                        type="button"
                                         onClick={() => {
                                             setNewPostFormat("FEED");
                                             setNewPostType("ESTATICA");
                                         }}
-                                        className={`flex-1 py-1.5 text-[10px] font-bold rounded transition-all ${newPostFormat === "FEED" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                                        className={`flex-1 py-1.5 text-[11px] font-bold rounded transition-colors ${newPostFormat === "FEED" ? "bg-[#0037B0] text-white" : "text-light-on-surface-variant hover:text-light-on-surface"}`}
                                     >
                                         FEED
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={() => {
                                             setNewPostFormat("REELS");
                                             setNewPostType("REELS");
                                         }}
-                                        className={`flex-1 py-1.5 text-[10px] font-bold rounded transition-all ${newPostFormat === "REELS" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                                        className={`flex-1 py-1.5 text-[11px] font-bold rounded transition-colors ${newPostFormat === "REELS" ? "bg-[#0037B0] text-white" : "text-light-on-surface-variant hover:text-light-on-surface"}`}
                                     >
                                         REELS
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={() => {
                                             setNewPostFormat("STORY");
                                             setNewPostType("IMAGEM");
                                         }}
-                                        className={`flex-1 py-1.5 text-[10px] font-bold rounded transition-all ${newPostFormat === "STORY" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                                        className={`flex-1 py-1.5 text-[11px] font-bold rounded transition-colors ${newPostFormat === "STORY" ? "bg-[#0037B0] text-white" : "text-light-on-surface-variant hover:text-light-on-surface"}`}
                                     >
                                         STORY
                                     </button>
                                 </div>
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium text-gray-300 uppercase text-[10px] tracking-wider">Tipo</label>
+                            <div className="space-y-1.5">
+                                <label className="font-label text-label-sm text-light-on-surface uppercase">Tipo</label>
                                 <select
                                     value={newPostType}
                                     onChange={(e) => setNewPostType(e.target.value)}
-                                    className="w-full h-9 bg-white/5 border border-white/10 rounded-md px-3 text-[11px] font-bold text-white focus:outline-none focus:ring-2 focus:ring-indigo-600 appearance-none cursor-pointer hover:bg-white/10 transition-colors"
-                                    style={{
-                                        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='white'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
-                                        backgroundRepeat: 'no-repeat',
-                                        backgroundPosition: 'right 0.75rem center',
-                                        backgroundSize: '1rem'
-                                    }}
+                                    className="w-full h-10 bg-light-surface-container-low border border-light-outline-variant rounded px-3 text-xs font-semibold text-light-on-surface focus:outline-none focus:ring-1 focus:ring-light-primary focus:border-light-primary cursor-pointer"
                                 >
                                     {newPostFormat === "REELS" ? (
-                                        <option value="REELS" className="bg-[#1a1a1a]">VÍDEO</option>
+                                        <option value="REELS">VÍDEO</option>
                                     ) : newPostFormat === "FEED" ? (
                                         <>
-                                            <option value="ESTATICA" className="bg-[#1a1a1a]">ESTÁTICA</option>
-                                            <option value="CARROSSEL" className="bg-[#1a1a1a]">CARROSSEL</option>
+                                            <option value="ESTATICA">ESTÁTICA</option>
+                                            <option value="CARROSSEL">CARROSSEL</option>
                                         </>
                                     ) : (
-                                        <option value="IMAGEM" className="bg-[#1a1a1a]">IMAGEM</option>
+                                        <option value="IMAGEM">IMAGEM</option>
                                     )}
                                 </select>
                             </div>
                         </div>
                     </div>
 
-                    <div className="flex justify-end pt-4 space-x-3">
-                        <Button variant="ghost" onClick={() => setIsCreateModalOpen(false)} className="text-gray-400 hover:text-white">Cancelar</Button>
-                        <Button
+                    <div className="flex justify-end pt-3 border-t border-light-outline-variant gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setIsCreateModalOpen(false)}
+                            className="px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="button"
                             onClick={handleCreateManualPost}
-                            className="bg-green-500 hover:bg-green-600 text-slate-950 font-bold px-8 shadow-lg shadow-green-500/20 active:scale-95 transition-all uppercase tracking-tight"
+                            className="px-5 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm uppercase transition-colors"
                         >
                             CRIAR POSTAGEM
-                        </Button>
+                        </button>
                     </div>
                 </div>
             </Modal>

@@ -17,47 +17,75 @@ interface ClientRankingProps {
 export default function ClientRanking({ data, isLoading }: ClientRankingProps) {
     if (isLoading) {
         return (
-            <div className="h-96 bg-gray-800 rounded-xl border border-gray-700 animate-pulse flex items-center justify-center">
-                <span className="text-gray-500">Carregando ranking...</span>
+            <div className="h-72 bg-light-surface rounded-md border border-light-outline-variant animate-pulse flex items-center justify-center">
+                <span className="text-light-on-surface-variant text-body-sm">Carregando ranking...</span>
             </div>
         );
     }
 
     if (!data || data.length === 0) {
         return (
-            <div className="h-96 bg-gray-800 rounded-xl border border-gray-700 flex items-center justify-center">
-                <span className="text-gray-400">Sem dados de ranking</span>
+            <div className="h-56 bg-light-surface rounded-md border border-light-outline-variant flex items-center justify-center">
+                <span className="text-light-on-surface-variant text-body-sm">Sem dados de ranking</span>
             </div>
         );
     }
 
-    return (
-        <div className="bg-gray-800 p-6 rounded-xl border border-gray-700">
-            <h3 className="text-lg font-semibold text-white mb-6">Top 15 Clientes por Volume</h3>
-            <div className="h-80 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                        layout="vertical"
-                        data={data}
-                        margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-                    >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" horizontal={true} vertical={false} />
-                        <XAxis type="number" stroke="#9CA3AF" />
-                        <YAxis
-                            type="category"
-                            dataKey="name"
-                            stroke="#9CA3AF"
-                            width={100}
-                            tick={{ fontSize: 12 }}
-                        />
-                        <Tooltip
-                            cursor={{ fill: '#374151' }}
-                            contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#fff' }}
-                        />
-                        <Bar dataKey="total" fill="#10B981" radius={[0, 4, 4, 0]} name="Artes Geradas" />
-                    </BarChart>
-                </ResponsiveContainer>
+    const topItems = data.slice(0, 15);
+    const maxTotal = Math.max(...topItems.map((d) => d.total), 1);
+    const leader = topItems[0];
+    const splitIndex = Math.ceil(topItems.length / 2);
+    const leftCol = topItems.slice(0, splitIndex);
+    const rightCol = topItems.slice(splitIndex);
+
+    const renderBarRow = (item: { name: string; total: number }, rank: number) => {
+        const pct = Math.max(4, Math.round((item.total / maxTotal) * 100));
+        const barColor =
+            rank <= 2
+                ? 'bg-light-primary'
+                : rank <= 5
+                    ? 'bg-light-primary-container'
+                    : 'bg-light-secondary';
+
+        return (
+            <div key={item.name} className="flex items-center gap-gutter-sm">
+                <span className="font-label text-label-sm text-light-on-surface w-48 shrink-0 truncate" title={item.name}>
+                    {rank}. {item.name}
+                </span>
+                <div className="flex-1 h-3 rounded-full bg-light-surface-container overflow-hidden">
+                    <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+                </div>
+                <span className="font-mono text-mono-sm text-light-on-surface w-12 text-right tabular-nums">
+                    {item.total.toLocaleString('pt-BR')}
+                </span>
             </div>
-        </div>
+        );
+    };
+
+    return (
+        <section className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div className="flex flex-col gap-gutter-xs">
+                    <h3 className="font-title text-title-md text-light-on-surface">Top 15 Clientes por Volume</h3>
+                    <p className="font-body text-body-sm text-light-on-surface-variant">
+                        Ranking de volume de artes geradas no período selecionado
+                    </p>
+                </div>
+                {leader && (
+                    <span className="font-label text-label-sm text-light-primary bg-light-primary-soft border border-light-secondary-container px-gutter-sm py-gutter-xs rounded">
+                        Líder: {leader.name} ({leader.total.toLocaleString('pt-BR')})
+                    </span>
+                )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-gutter-xl gap-y-gutter-sm">
+                <div className="flex flex-col gap-gutter-sm">
+                    {leftCol.map((item, idx) => renderBarRow(item, idx + 1))}
+                </div>
+                <div className="flex flex-col gap-gutter-sm">
+                    {rightCol.map((item, idx) => renderBarRow(item, splitIndex + idx + 1))}
+                </div>
+            </div>
+        </section>
     );
 }

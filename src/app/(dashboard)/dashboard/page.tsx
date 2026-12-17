@@ -9,7 +9,7 @@ import { getVeiculoHistoryAction, registrarHistoricoVeiculoAction } from "@/app/
 import { DynamicTable } from "@/components/features/DynamicTable";
 import { ImageEditor } from "@/components/features/ImageEditor";
 import { Button } from "@/components/ui/button";
-import { Settings, Send, Loader2, Sparkles, CheckCircle, AlertCircle, BarChart3, Image as ImageIcon, Upload, Download } from "lucide-react";
+import { Settings, Send, Loader2, Sparkles, CheckCircle, AlertCircle, BarChart3, Image as ImageIcon, Upload, Download, Calendar, SlidersHorizontal, LayoutDashboard, ChevronDown, ArrowLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { UserManager } from "@/components/features/UserManager";
 import { PostScheduler } from "@/components/features/PostScheduler";
@@ -34,11 +34,12 @@ import {
 
 export default function DashboardPage() {
     const { user, clients } = useStore();
-    const [viewMode, setViewMode] = useState<"analytics" | "generator" | "scheduler" | "admin" | "scheduled_panel" | "importacao">("analytics");
+    const [viewMode, setViewMode] = useState<"analytics" | "generator" | "scheduler" | "scheduled_panel" | "importacao">("analytics");
     const [previewImage, setPreviewImage] = useState<{ url: string, title: string } | null>(null);
 
     // Generator & Import State
     const [selectedClientId, setSelectedClientId] = useState<string>("");
+    const [statsClientId, setStatsClientId] = useState<string>("");
     const [selectedLayoutId, setSelectedLayoutId] = useState<string>("");
     const [useTestWebhook, setUseTestWebhook] = useState<boolean>(true);
     const [customTestWebhook, setCustomTestWebhook] = useState<string>("https://wordpress-n8n-webhook.5rqumh.easypanel.host/webhook/autodesign-geracao-imagens");
@@ -96,6 +97,7 @@ export default function DashboardPage() {
     if (!user) return null;
 
     const activeClient = clients.find((c) => c.id === selectedClientId);
+    const activeStatsClient = clients.find((c) => c.id === statsClientId);
     
     // Obter o layout padrão preferencial (não-vendido primeiro, ex: Modelo Padrão)
     const defaultLayout = useMemo(() => {
@@ -864,88 +866,157 @@ export default function DashboardPage() {
         }
     };
 
+    const activeClientsCount = clients.filter((c) => c.clienteAtivo !== false).length;
+
+    const headerMeta = (() => {
+        switch (viewMode) {
+            case "analytics":
+                return {
+                    title: "Dashboard",
+                    subtitle: "Métricas e performance de geração de artes em Gerenciar Imagens.",
+                    badge: `${activeClientsCount} clientes ativos`,
+                    icon: LayoutDashboard,
+                };
+            case "generator":
+                return {
+                    title: "Gerenciamento de Imagens",
+                    subtitle: "Automação e gestão de imagens.",
+                    badge: "Operação manual",
+                    icon: Sparkles,
+                };
+            case "importacao":
+                return {
+                    title: "Importar do Estoque",
+                    subtitle: "Importe veículos pré-montados do seu estoque externo.",
+                    badge: availableVehicles.length > 0 ? `${availableVehicles.length} veículos no estoque` : "Importação de estoque",
+                    icon: Upload,
+                };
+            case "scheduler":
+                return {
+                    title: "Agendar Postagens",
+                    subtitle: "Agendar e organizar postagens.",
+                    badge: activeClient ? activeClient.name : "Agendamento",
+                    icon: Calendar,
+                };
+            case "scheduled_panel":
+            default:
+                return {
+                    title: "Painel de Postagens",
+                    subtitle: "Acompanhe e gerencie as postagens agendadas.",
+                    badge: activeStatsClient ? activeStatsClient.name : "Visão geral",
+                    icon: BarChart3,
+                };
+        }
+    })();
+
+    const HeaderIcon = headerMeta.icon;
+
     return (
-        <div className="space-y-6 pb-20">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-white mb-1 flex items-center">
-                        {viewMode === "analytics" ? "Dashboard" :
-                            viewMode === "admin" ? "Adminstração" :
-                                viewMode === "scheduler" ? "Agendar Postagens" :
-                                    viewMode === "scheduled_panel" ? "Painel de Postagens" :
-                                        viewMode === "importacao" ? "Importar do Estoque" :
-                                            "Gerenciamento de Imagens"}
-                        {viewMode === "generator" && <Sparkles className="ml-2 text-yellow-400 w-6 h-6 animate-pulse" />}
-                        {viewMode === "importacao" && <Upload className="ml-2 text-indigo-400 w-6 h-6" />}
-                    </h1>
-                    <p className="text-muted-foreground">
-                        {viewMode === "analytics" ? "Métricas e performance." : viewMode === "admin" ? "Gerencie seus clientes e a estrutura de dados." : viewMode === "scheduler" ? "Agendar e organizar postagens." : viewMode === "scheduled_panel" ? "Acompanhe e gerencie as postagens agendadas." : viewMode === "importacao" ? "Importe veículos pré-montados do seu estoque externo." : "Automação e gestão de imagens."}
-                    </p>
+        <div className="flex flex-col gap-gutter-lg pb-20">
+            {/* Page Header + Sub-tabs (V1: Comando Azul Claro) */}
+            <header className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+                    <div className="flex items-center gap-gutter-md">
+                        <div className="w-11 h-11 rounded-md bg-light-primary-soft text-light-primary flex items-center justify-center shrink-0">
+                            <HeaderIcon className="w-5 h-5" />
+                        </div>
+                        <div className="flex flex-col gap-gutter-xs">
+                            <h1 className="font-headline text-headline-lg text-light-on-surface">
+                                {headerMeta.title}
+                            </h1>
+                            <p className="font-body text-body-md text-light-on-surface-variant text-pretty">
+                                {headerMeta.subtitle}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-gutter-sm">
+                        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-primary-soft text-light-on-primary-soft border border-light-secondary-container">
+                            <span className="w-2 h-2 rounded-full bg-light-primary" aria-hidden="true" />
+                            <span className="font-label text-label-sm">{headerMeta.badge}</span>
+                        </span>
+                    </div>
                 </div>
 
-                <div className="bg-white/5 p-1 rounded-lg border border-white/10 flex self-start md:self-auto space-x-1 overflow-x-auto max-w-full">
+                {/* Sub-navigation Tabs */}
+                <nav aria-label="Abas de Gerenciar Imagens" className="flex flex-wrap items-center gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant">
                     <button
+                        type="button"
                         onClick={() => setViewMode("analytics")}
-                        className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${viewMode === "analytics" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                        className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded font-label text-label-lg transition-colors duration-state-change ease-state-change ${
+                            viewMode === "analytics"
+                                ? "bg-[#0037B0] text-white shadow-xs"
+                                : "text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                        }`}
                     >
-                        <BarChart3 className="w-4 h-4" />
-                        Dashboard
+                        <LayoutDashboard className="w-4 h-4" />
+                        <span>Dashboard</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => setViewMode("generator")}
-                        className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${viewMode === "generator" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                        className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded font-label text-label-lg transition-colors duration-state-change ease-state-change ${
+                            viewMode === "generator"
+                                ? "bg-[#0037B0] text-white shadow-xs"
+                                : "text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                        }`}
                     >
-                        <Sparkles className="w-4 h-4" />
-                        Operação
+                        <SlidersHorizontal className="w-4 h-4" />
+                        <span>Operação</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => setViewMode("importacao")}
-                        className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${viewMode === "importacao" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                        className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded font-label text-label-lg transition-colors duration-state-change ease-state-change ${
+                            viewMode === "importacao"
+                                ? "bg-[#0037B0] text-white shadow-xs"
+                                : "text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                        }`}
                     >
                         <Upload className="w-4 h-4" />
-                        Importação
+                        <span>Importação</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => setViewMode("scheduler")}
-                        className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${viewMode === "scheduler" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                        className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded font-label text-label-lg transition-colors duration-state-change ease-state-change ${
+                            viewMode === "scheduler"
+                                ? "bg-[#0037B0] text-white shadow-xs"
+                                : "text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                        }`}
                     >
-                        Agendar
+                        <Calendar className="w-4 h-4" />
+                        <span>Agendar</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => setViewMode("scheduled_panel")}
-                        className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${viewMode === "scheduled_panel" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                        className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded font-label text-label-lg transition-colors duration-state-change ease-state-change ${
+                            viewMode === "scheduled_panel"
+                                ? "bg-[#0037B0] text-white shadow-xs"
+                                : "text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                        }`}
                     >
-                        Estatísticas
+                        <BarChart3 className="w-4 h-4" />
+                        <span>Estatísticas</span>
                     </button>
-                    {user.role === "master" && (
-                        <button
-                            onClick={() => setViewMode("admin")}
-                            className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${viewMode === "admin" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
-                        >
-                            Configuração
-                        </button>
-                    )}
-                </div>
-            </div>
+                </nav>
+            </header>
 
-            <div className="mt-8">
+            <div>
                 {viewMode === "analytics" ? (
                     <AnalyticsView />
-                ) : viewMode === "admin" ? (
-                    <div className="space-y-12 animate-in fade-in duration-500">
-                        <ClientManager />
-                        <div className="border-t border-white/10" />
-                        <UserManager />
-                    </div>
                 ) : viewMode === "scheduler" ? (
-                    <div className="space-y-6 animate-in fade-in duration-500">
-                        <Card className="p-6 bg-gradient-to-r from-purple-900/20 to-pink-900/20 border-purple-500/20">
-                            <div className="flex flex-col md:flex-row gap-4 items-end">
-                                <div className="w-full md:w-1/3">
-                                    <label className="text-sm font-medium text-gray-300 mb-2 block">Selecione o Cliente para Agendar</label>
+                    <div className="space-y-gutter-lg animate-in fade-in duration-300">
+                        <section className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg shadow-xs">
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-end">
+                                <div className="lg:col-span-5 flex flex-col gap-gutter-xs">
+                                    <label className="font-label text-label-sm text-light-on-surface">
+                                        Selecione o Cliente para Agendar
+                                    </label>
                                     <div className="relative">
                                         <select
-                                            className="w-full bg-black/40 border border-white/10 rounded-md h-10 px-3 text-sm text-white focus:ring-2 focus:ring-purple-500 outline-none appearance-none"
+                                            className="w-full rounded border border-light-primary bg-light-surface-container-low h-10 pl-gutter-md pr-10 font-label text-label-lg text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none appearance-none"
                                             value={selectedClientId}
                                             onChange={(e) => setSelectedClientId(e.target.value)}
                                         >
@@ -957,21 +1028,24 @@ export default function DashboardPage() {
                                                     <option key={c.id} value={c.id}>{c.name}</option>
                                                 ))}
                                         </select>
-                                        <div className="absolute right-3 top-3 pointer-events-none text-gray-400">
-                                            <Settings size={14} />
+                                        <div className="absolute right-3 top-2.5 pointer-events-none text-light-on-surface-variant">
+                                            <ChevronDown size={16} />
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* Tabela/Resumo de Grupos do Cliente */}
-                                <div className="flex-1 min-w-[280px]">
-                                    <details className="group bg-black/30 border border-white/10 rounded-lg p-2 overflow-hidden transition-all duration-300">
-                                        <summary className="text-xs font-bold text-indigo-400 cursor-pointer select-none flex items-center justify-between">
-                                            <span>📋 VER GRUPOS DE POSTAGEM (Fila de Foco)</span>
-                                            <span className="text-[10px] text-gray-500 font-normal group-open:rotate-180 transition-transform">▼</span>
+                                <div className="lg:col-span-7 flex flex-col gap-gutter-xs">
+                                    <span className="font-label text-label-sm text-light-on-surface">
+                                        Grupos e Fila de Postagem
+                                    </span>
+                                    <details className="group bg-light-surface-container-low border border-light-outline-variant rounded px-gutter-md py-2 overflow-hidden transition-all duration-300">
+                                        <summary className="font-label text-label-lg text-light-primary cursor-pointer select-none flex items-center justify-between gap-2">
+                                            <span>VER GRUPOS DE POSTAGEM (Fila de Foco)</span>
+                                            <ChevronDown className="w-4 h-4 text-light-on-surface-variant group-open:rotate-180 transition-transform shrink-0" />
                                         </summary>
-                                        <div className="mt-2 pt-2 border-t border-white/5 max-h-48 overflow-y-auto space-y-3 text-[11px] custom-scrollbar">
-                                            <p className="text-[10px] text-red-400 font-bold mb-2 leading-snug">
+                                        <div className="mt-3 pt-3 border-t border-light-outline-variant max-h-48 overflow-y-auto space-y-2.5 text-xs custom-scrollbar">
+                                            <p className="text-[11px] text-light-error bg-light-error-container px-2.5 py-1.5 rounded font-semibold leading-snug">
                                                 ⚠️ ATENÇÃO: Clientes do mesmo grupo NÃO podem postar no mesmo horário.
                                             </p>
                                             {Object.entries(
@@ -993,38 +1067,40 @@ export default function DashboardPage() {
                                                 return numA - numB;
                                             })
                                             .map(([groupNum, names]) => (
-                                                <div key={groupNum} className="flex flex-col gap-0.5 pb-1 border-b border-white/5 last:border-0">
-                                                    <span className="font-bold text-indigo-300">Grupo {groupNum}</span>
-                                                    <span className="text-gray-400">{names.join(", ")}</span>
+                                                <div key={groupNum} className="flex flex-col gap-0.5 pb-1.5 border-b border-light-outline-variant last:border-0">
+                                                    <span className="font-bold text-light-primary">Grupo {groupNum}</span>
+                                                    <span className="text-light-on-surface-variant">{names.join(", ")}</span>
                                                 </div>
                                             ))}
                                         </div>
                                     </details>
                                 </div>
                             </div>
-                        </Card>
+                        </section>
 
                         {selectedClientId && activeClient ? (
                             <PostScheduler client={activeClient} />
                         ) : (
-                            <div className="text-center py-20 text-muted-foreground bg-white/5 rounded-xl border border-dashed border-white/10">
-                                <p>Selecione um cliente para visualizar as imagens.</p>
+                            <div className="text-center py-16 text-light-on-surface-variant bg-light-surface rounded-md border border-dashed border-light-outline-variant">
+                                <p className="font-body text-body-md">Selecione um cliente acima para visualizar e agendar as imagens.</p>
                             </div>
                         )}
                     </div>
                 ) : viewMode === "scheduled_panel" ? (
-                    <div className="space-y-6 animate-in fade-in duration-500">
-                        <Card className="p-6 bg-gradient-to-r from-blue-900/20 to-indigo-900/20 border-blue-500/20">
-                            <div className="flex flex-col md:flex-row gap-4 items-end">
-                                <div className="w-full md:w-1/3">
-                                    <label className="text-sm font-medium text-gray-300 mb-2 block">Selecione o Cliente</label>
+                    <div className="space-y-gutter-lg animate-in fade-in duration-300">
+                        <section className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg shadow-xs">
+                            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                                <div className="w-full max-w-md flex flex-col gap-gutter-xs">
+                                    <label className="font-label text-label-sm text-light-on-surface">
+                                        Selecione o Cliente
+                                    </label>
                                     <div className="relative">
                                         <select
-                                            className="w-full bg-black/40 border border-white/10 rounded-md h-10 px-3 text-sm text-white focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
-                                            value={selectedClientId}
-                                            onChange={(e) => setSelectedClientId(e.target.value)}
+                                            className="w-full rounded border border-light-primary bg-light-surface-container-low h-10 pl-gutter-md pr-10 font-label text-label-lg text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none appearance-none"
+                                            value={statsClientId}
+                                            onChange={(e) => setStatsClientId(e.target.value)}
                                         >
-                                            <option value="" disabled>-- Escolha uma empresa --</option>
+                                            <option value="">-- Todos os Clientes (Todas as Postagens do Dia) --</option>
                                             {[...clients]
                                                 .filter(c => c.clienteAtivo !== false)
                                                 .sort((a, b) => a.name.localeCompare(b.name))
@@ -1032,74 +1108,88 @@ export default function DashboardPage() {
                                                     <option key={c.id} value={c.id}>{c.name}</option>
                                                 ))}
                                         </select>
-                                        <div className="absolute right-3 top-3 pointer-events-none text-gray-400">
-                                            <Settings size={14} />
+                                        <div className="absolute right-3 top-2.5 pointer-events-none text-light-on-surface-variant">
+                                            <ChevronDown size={16} />
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        </Card>
 
-                        {selectedClientId && activeClient ? (
-                            <ScheduledPanel client={activeClient} isSold={false} />
+                                {statsClientId && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setStatsClientId("")}
+                                        className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm font-bold shadow-xs transition-colors shrink-0"
+                                    >
+                                        <ArrowLeft className="w-4 h-4" />
+                                        <span>Voltar para Todas as Postagens do Dia</span>
+                                    </button>
+                                )}
+                            </div>
+                        </section>
+
+                        {statsClientId && activeStatsClient ? (
+                            <ScheduledPanel
+                                client={activeStatsClient}
+                                isSold={false}
+                                onBackToAll={() => setStatsClientId("")}
+                            />
                         ) : (
                             <GlobalScheduleWidget isSold={false} />
                         )}
                     </div>
                 ) : (
-                    <div className="space-y-6 animate-in fade-in duration-500">
-                        <Card className="p-6 bg-gradient-to-r from-indigo-900/20 to-blue-900/20 border-indigo-500/20">
-                            
-                            {/* IMPORT TASK QUEUE */}
-                            {viewMode === "importacao" && (
-                                <div className="w-full mb-6">
-                                    <TaskQueueUI 
-                                        onImportTask={(task, clientId) => {
-                                            const targetClient = clients.find(c => c.id === clientId);
-                                            const targetLayout = targetClient?.layouts?.find(l => 
-                                                l.categoria !== 'vendido' && 
-                                                !l.nome?.toLowerCase().includes('vendido') && 
-                                                l.tipo !== 'vendido'
-                                            ) || targetClient?.layouts?.[0];
+                    <div className="space-y-gutter-lg animate-in fade-in duration-300">
+                        {/* IMPORT TASK QUEUE */}
+                        {viewMode === "importacao" && (
+                            <TaskQueueUI
+                                onImportTask={(task, clientId) => {
+                                    const targetClient = clients.find(c => c.id === clientId);
+                                    const targetLayout = targetClient?.layouts?.find(l =>
+                                        l.categoria !== 'vendido' &&
+                                        !l.nome?.toLowerCase().includes('vendido') &&
+                                        l.tipo !== 'vendido'
+                                    ) || targetClient?.layouts?.[0];
 
-                                            setSelectedClientId(clientId);
-                                            if (targetLayout) {
-                                                setSelectedLayoutId(targetLayout.id);
+                                    setSelectedClientId(clientId);
+                                    if (targetLayout) {
+                                        setSelectedLayoutId(targetLayout.id);
+                                    }
+
+                                    if (task.veiculoDb) {
+                                        addVehicleToTable(task.veiculoDb, targetLayout);
+                                    } else {
+                                        const targetCols = targetLayout?.columns || targetClient?.columns || [];
+                                        const row: Record<string, any> = {
+                                            _id: crypto.randomUUID(),
+                                            _clickupTaskId: task.clickupTaskId
+                                        };
+
+                                        targetCols.forEach((col: any) => {
+                                            const colNameLower = col.name.toLowerCase();
+                                            if (colNameLower.includes("nome") || colNameLower.includes("veiculo") || colNameLower.includes("título") || colNameLower.includes("titulo")) {
+                                                row[col.id] = task.taskName;
+                                            } else if (colNameLower.includes("valor") || colNameLower.includes("preco") || colNameLower.includes("preço")) {
+                                                row[col.id] = task.preco || "";
                                             }
+                                        });
 
-                                            if (task.veiculoDb) {
-                                                addVehicleToTable(task.veiculoDb, targetLayout);
-                                            } else {
-                                                // Adiciona linha preenchida com dados basicos usando as colunas do layout
-                                                const targetCols = targetLayout?.columns || targetClient?.columns || [];
-                                                const row: Record<string, any> = {
-                                                    _id: crypto.randomUUID(),
-                                                    _clickupTaskId: task.clickupTaskId
-                                                };
+                                        setTableData(prev => [...prev, row]);
+                                    }
+                                }}
+                                lockedClientId={tableData.length > 0 ? selectedClientId : null}
+                            />
+                        )}
 
-                                                targetCols.forEach((col: any) => {
-                                                    const colNameLower = col.name.toLowerCase();
-                                                    if (colNameLower.includes("nome") || colNameLower.includes("veiculo") || colNameLower.includes("título") || colNameLower.includes("titulo")) {
-                                                        row[col.id] = task.taskName;
-                                                    } else if (colNameLower.includes("valor") || colNameLower.includes("preco") || colNameLower.includes("preço")) {
-                                                        row[col.id] = task.preco || "";
-                                                    }
-                                                });
-
-                                                setTableData(prev => [...prev, row]);
-                                            }
-                                        }} 
-                                        lockedClientId={tableData.length > 0 ? selectedClientId : null} 
-                                    />
-                                </div>
-                            )}
-
-                            <div className="flex flex-col md:flex-row gap-4 items-end">
-                                <div className="w-full md:w-1/3">
-                                    <label className="text-sm font-medium text-gray-300 mb-2 block">Selecione o Cliente</label>
+                        {/* Card: Seleção de Cliente e Modelo */}
+                        <section className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-xs">
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-end">
+                                <div className={`${viewMode === "importacao" ? "lg:col-span-4" : "lg:col-span-6"} flex flex-col gap-gutter-xs`}>
+                                    <label className="font-label text-label-sm text-light-on-surface">
+                                        Selecione o Cliente
+                                    </label>
                                     <div className="relative">
                                         <select
-                                            className="w-full bg-black/40 border border-white/10 rounded-md h-10 px-3 text-sm text-white focus:ring-2 focus:ring-indigo-500 outline-none appearance-none"
+                                            className="w-full rounded border border-light-primary bg-light-surface-container-low h-10 pl-gutter-md pr-10 font-label text-label-lg text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none appearance-none"
                                             value={selectedClientId}
                                             onChange={(e) => {
                                                 setSelectedClientId(e.target.value);
@@ -1115,196 +1205,132 @@ export default function DashboardPage() {
                                                     <option key={c.id} value={c.id}>{c.name}</option>
                                                 ))}
                                         </select>
-                                        <div className="absolute right-3 top-3 pointer-events-none text-gray-400">
-                                            <Settings size={14} />
+                                        <div className="absolute right-3 top-2.5 pointer-events-none text-light-on-surface-variant">
+                                            <ChevronDown size={16} />
                                         </div>
                                     </div>
                                 </div>
+
                                 {/* SELETOR DE LAYOUT DO CLIENTE */}
                                 {activeClient && (
-                                    <div className="w-full md:w-1/3">
-                                        <label className="text-sm font-medium text-indigo-300 mb-2 block flex items-center justify-between">
-                                            <span>Modelo de Imagem / Layout</span>
-                                            <span className="text-[10px] text-indigo-400 font-normal">
+                                    <div className={`${viewMode === "importacao" ? "lg:col-span-4" : "lg:col-span-6"} flex flex-col gap-gutter-xs`}>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <label className="font-label text-label-sm text-light-on-surface">
+                                                Modelo de Imagem / Layout
+                                            </label>
+                                            <span className="font-label text-label-sm text-light-primary">
                                                 ({(activeClient.layouts && activeClient.layouts.length > 0) ? activeClient.layouts.length : 1} disp.)
                                             </span>
-                                        </label>
-                                        <select
-                                            className="w-full bg-slate-900 border border-indigo-500/40 rounded-md h-10 px-3 text-sm text-indigo-100 focus:ring-2 focus:ring-indigo-500 outline-none"
-                                            value={selectedLayoutId || defaultLayout?.id || ""}
-                                            onChange={(e) => {
-                                                setSelectedLayoutId(e.target.value);
-                                                setTableData([]);
-                                                setActiveRefazerInfo(null);
-                                            }}
-                                        >
-                                            {activeClient.layouts && activeClient.layouts.length > 0 ? (
-                                                activeClient.layouts.map(lay => (
-                                                    <option key={lay.id} value={lay.id}>
-                                                        {lay.tipo === 'feed' ? '🖼️ Feed' : lay.tipo === 'stories' ? '📱 Stories' : lay.tipo === 'vendido' ? '🏷️ Vendido' : '✨'} - {lay.nome}
-                                                    </option>
-                                                ))
-                                            ) : (
-                                                <option value="">Padrão (Colunas do Cliente)</option>
-                                            )}
-                                        </select>
-                                    </div>
-                                )}
-
-                                {activeClient && (activeClient.guideStories || activeClient.guideStoriesSegSab || activeClient.guideStoriesSegunda || activeClient.guideStoriesSabado || activeClient.guideFeed) && (
-                                    <div className="flex-1 pb-1 flex flex-col gap-1">
-                                        <div className="flex flex-wrap gap-2 mt-1">
-                                            {activeClient.guideStories && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-7 text-[10px] bg-indigo-500/10 border-indigo-500/20 text-indigo-300 hover:bg-indigo-500/20"
-                                                    onClick={() => setPreviewImage({ url: activeClient.guideStories!, title: `Guia Stories - ${activeClient.name}` })}
-                                                >
-                                                    <ImageIcon className="w-3 h-3 mr-1" /> Guia Stories
-                                                </Button>
-                                            )}
-                                            {activeClient.guideStoriesSegunda && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-7 text-[10px] bg-sky-500/10 border-sky-500/20 text-sky-300 hover:bg-sky-500/20"
-                                                    onClick={() => setPreviewImage({ url: activeClient.guideStoriesSegunda!, title: `Stories Segunda - ${activeClient.name}` })}
-                                                >
-                                                    <ImageIcon className="w-3 h-3 mr-1" /> Stories Segunda
-                                                </Button>
-                                            )}
-                                            {activeClient.guideStoriesSabado && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-7 text-[10px] bg-amber-500/10 border-amber-500/20 text-amber-300 hover:bg-amber-500/20"
-                                                    onClick={() => setPreviewImage({ url: activeClient.guideStoriesSabado!, title: `Stories Sábado - ${activeClient.name}` })}
-                                                >
-                                                    <ImageIcon className="w-3 h-3 mr-1" /> Stories Sábado
-                                                </Button>
-                                            )}
-                                            {activeClient.guideStoriesSegSab && !activeClient.guideStoriesSegunda && !activeClient.guideStoriesSabado && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-7 text-[10px] bg-purple-500/10 border-purple-500/20 text-purple-300 hover:bg-purple-500/20"
-                                                    onClick={() => setPreviewImage({ url: activeClient.guideStoriesSegSab!, title: `Guia Stories (Seg e Sáb) - ${activeClient.name}` })}
-                                                >
-                                                    <ImageIcon className="w-3 h-3 mr-1" /> Guia Seg/Sáb
-                                                </Button>
-                                            )}
-                                            {activeClient.guideFeed && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-7 text-[10px] bg-indigo-500/10 border-indigo-500/20 text-indigo-300 hover:bg-indigo-500/20"
-                                                    onClick={() => setPreviewImage({ url: activeClient.guideFeed!, title: `Guia Feed - ${activeClient.name}` })}
-                                                >
-                                                    <ImageIcon className="w-3 h-3 mr-1" /> Guia Feed
-                                                </Button>
-                                            )}
+                                        </div>
+                                        <div className="relative">
+                                            <select
+                                                className="w-full rounded border border-light-outline-variant bg-light-surface-container-low h-10 pl-gutter-md pr-10 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none appearance-none"
+                                                value={selectedLayoutId || defaultLayout?.id || ""}
+                                                onChange={(e) => {
+                                                    setSelectedLayoutId(e.target.value);
+                                                    setTableData([]);
+                                                    setActiveRefazerInfo(null);
+                                                }}
+                                            >
+                                                {activeClient.layouts && activeClient.layouts.length > 0 ? (
+                                                    activeClient.layouts.map(lay => (
+                                                        <option key={lay.id} value={lay.id}>
+                                                            {lay.tipo === 'feed' ? '🖼️ Feed' : lay.tipo === 'stories' ? '📱 Stories' : lay.tipo === 'vendido' ? '🏷️ Vendido' : '✨'} - {lay.nome}
+                                                        </option>
+                                                    ))
+                                                ) : (
+                                                    <option value="">Padrão (Colunas do Cliente)</option>
+                                                )}
+                                            </select>
+                                            <div className="absolute right-3 top-2.5 pointer-events-none text-light-on-surface-variant">
+                                                <ChevronDown size={16} />
+                                            </div>
                                         </div>
                                     </div>
                                 )}
 
-                                <div className="w-full md:w-auto flex flex-col md:flex-row gap-2">
-                                    {viewMode === "importacao" && (
-                                        <Button
+                                {viewMode === "importacao" && (
+                                    <div className={`${activeClient ? "lg:col-span-4" : "lg:col-span-8"} flex flex-wrap items-center justify-end gap-gutter-sm`}>
+                                        <button
+                                            type="button"
                                             onClick={handleImport}
                                             disabled={!activeClient || isImporting}
-                                            variant="secondary"
-                                            className="w-full md:w-auto shadow-lg bg-indigo-500/20 text-indigo-200 hover:bg-indigo-500/30 border border-indigo-500/30"
+                                            className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md h-10 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed"
                                         >
-                                            {isImporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
-                                            {isImporting ? "Atualizando..." : "Atualizar Estoque"}
-                                        </Button>
-                                    )}
-                                    <Button
-                                        onClick={handleGenerate}
-                                        disabled={!activeClient || isSubmitting || tableData.length === 0}
-                                        className={`w-full md:w-auto shadow-lg transition-all !text-slate-950 font-bold ${submitStatus === 'success' ? '!bg-green-400 hover:!bg-green-500' : '!bg-indigo-400 hover:!bg-indigo-500'}`}
-                                    >
-                                        {isSubmitting ? (
-                                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                        ) : submitStatus === 'success' ? (
-                                            <CheckCircle className="w-4 h-4 mr-2" />
-                                        ) : submitStatus === 'error' ? (
-                                            <AlertCircle className="w-4 h-4 mr-2" />
-                                        ) : (
-                                            <Send className="w-4 h-4 mr-2" />
-                                        )}
-                                        {isSubmitting ? "Enviando..." : submitStatus === 'success' ? "Enviado!" : submitStatus === 'error' ? "Erro (Tentar Novamente)" : "Gerar Imagens"}
-                                    </Button>
-                                </div>
-                            </div>
-                        </Card>
-
-                        {selectedClientId && activeClient ? (
-                            <div className="space-y-6">
-                                {viewMode === "importacao" && availableVehicles.length > 0 && (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                                        {availableVehicles.map(v => {
-                                            const numLines = 1;
-                                            
-                                            // Find the first image array in the payload
-                                            let thumbnail = null;
-                                            if (v.fotos && Array.isArray(v.fotos) && v.fotos.length > 0) {
-                                                thumbnail = v.fotos[0];
-                                            }
-
-                                            return (
-                                                <VehicleCard 
-                                                    key={v.id} 
-                                                    vehicle={v} 
-                                                    onAdd={addVehicleToTable} 
-                                                    onViewHistory={handleOpenHistory}
-                                                />
-                                            );
-                                        })}
+                                            {isImporting ? <Loader2 className="w-4 h-4 animate-spin text-light-primary" /> : <Download className="w-4 h-4 text-light-primary" />}
+                                            <span>{isImporting ? "Atualizando..." : "Atualizar Estoque"}</span>
+                                        </button>
                                     </div>
                                 )}
-                                
+                            </div>
+                        </section>
+
+                        {selectedClientId && activeClient ? (
+                            <div className="space-y-gutter-lg">
+                                {viewMode === "importacao" && availableVehicles.length > 0 && (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md animate-in fade-in slide-in-from-bottom-4 duration-300">
+                                        {availableVehicles.map(v => (
+                                            <VehicleCard
+                                                key={v.id}
+                                                vehicle={v}
+                                                onAdd={addVehicleToTable}
+                                                onViewHistory={handleOpenHistory}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+
                                 {viewMode !== "importacao" || tableData.length > 0 ? (
-                                    <div className="space-y-3 pt-2">
+                                    <div className="space-y-gutter-md">
                                         {activeRefazerInfo && tableData.length > 0 && (
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-amber-500/10 border border-amber-500/30 text-amber-200 px-4 py-2.5 rounded-xl text-xs">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-warning-container border border-warning text-on-warning-container px-gutter-md py-gutter-sm rounded-md text-xs">
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 font-bold text-amber-300">
+                                                    <span className="px-2 py-0.5 rounded bg-amber-600 text-white font-bold">
                                                         Refazendo Versão {activeRefazerInfo.versionNumber}
                                                     </span>
-                                                    <span className="text-amber-100 font-medium">{activeRefazerInfo.titulo}</span>
-                                                    <span className="text-amber-300/80">
+                                                    <span className="font-semibold">{activeRefazerInfo.titulo}</span>
+                                                    <span>
                                                         • Carregada com {activeRefazerInfo.rowCount} linha{activeRefazerInfo.rowCount !== 1 ? "s" : ""} (agora: {tableData.length})
                                                     </span>
                                                 </div>
-                                                <span className="text-[11px] text-amber-300/90 font-medium">
+                                                <span className="text-[11px] font-semibold">
                                                     Ao gerar, será salva a Versão {activeRefazerInfo.nextVersionNumber}
                                                 </span>
                                             </div>
                                         )}
-                                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-900/90 backdrop-blur-md p-3.5 rounded-xl border border-white/10 shadow-lg sticky top-4 z-20">
-                                            <div className="flex items-center gap-2 text-sm text-slate-300 font-medium">
-                                                <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-                                                <span>Dados preenchidos na tabela ({tableData.length} linha{tableData.length !== 1 ? 's' : ''})</span>
+
+                                        {/* Barra de Status da Tabela */}
+                                        <section className="bg-light-surface border border-light-outline-variant rounded-md px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md sticky top-4 z-20 shadow-sm">
+                                            <div className="flex items-center gap-gutter-sm">
+                                                <span className="w-2.5 h-2.5 rounded-full bg-light-primary" aria-hidden="true" />
+                                                <span className="font-label text-label-lg text-light-on-surface">
+                                                    Dados preenchidos na tabela ({tableData.length} {tableData.length === 1 ? 'linha' : 'linhas'})
+                                                </span>
                                             </div>
-                                            <Button
+                                            <button
+                                                type="button"
                                                 onClick={handleGenerate}
                                                 disabled={!activeClient || isSubmitting || tableData.length === 0}
-                                                className={`w-full sm:w-auto shadow-xl transition-all !text-slate-950 font-bold px-6 h-10 ${submitStatus === 'success' ? '!bg-green-400 hover:!bg-green-500' : '!bg-indigo-400 hover:!bg-indigo-500'}`}
+                                                className={`inline-flex items-center justify-center gap-gutter-xs px-gutter-md h-10 rounded font-label text-label-lg text-white transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed ${
+                                                    submitStatus === 'success'
+                                                        ? 'bg-success hover:bg-emerald-700'
+                                                        : submitStatus === 'error'
+                                                            ? 'bg-light-error hover:bg-red-800'
+                                                            : 'bg-[#0037B0] hover:bg-[#1D4ED8]'
+                                                }`}
                                             >
                                                 {isSubmitting ? (
-                                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                                    <Loader2 className="w-4 h-4 animate-spin" />
                                                 ) : submitStatus === 'success' ? (
-                                                    <CheckCircle className="w-4 h-4 mr-2" />
+                                                    <CheckCircle className="w-4 h-4" />
                                                 ) : submitStatus === 'error' ? (
-                                                    <AlertCircle className="w-4 h-4 mr-2" />
+                                                    <AlertCircle className="w-4 h-4" />
                                                 ) : (
-                                                    <Send className="w-4 h-4 mr-2" />
+                                                    <Send className="w-4 h-4" />
                                                 )}
-                                                {isSubmitting ? "Enviando..." : submitStatus === 'success' ? "Enviado!" : submitStatus === 'error' ? "Erro (Tentar Novamente)" : "Gerar Imagens"}
-                                            </Button>
-                                        </div>
+                                                <span>{isSubmitting ? "Enviando..." : submitStatus === 'success' ? "Enviado!" : submitStatus === 'error' ? "Erro (Tentar Novamente)" : "Gerar Imagens"}</span>
+                                            </button>
+                                        </section>
 
                                         <DynamicTable
                                             client={activeClient}
@@ -1317,14 +1343,14 @@ export default function DashboardPage() {
                                         />
                                     </div>
                                 ) : (
-                                    <div className="text-center py-20 text-muted-foreground bg-white/5 rounded-xl border border-dashed border-white/10">
-                                        <p>Busque os veículos no estoque para começar.</p>
+                                    <div className="text-center py-16 text-light-on-surface-variant bg-light-surface rounded-md border border-dashed border-light-outline-variant">
+                                        <p className="font-body text-body-md">Busque os veículos no estoque ou importe da fila acima para começar.</p>
                                     </div>
                                 )}
                             </div>
                         ) : (
-                            <div className="text-center py-20 text-muted-foreground bg-white/5 rounded-xl border border-dashed border-white/10">
-                                <p>Selecione um cliente para começar.</p>
+                            <div className="text-center py-16 text-light-on-surface-variant bg-light-surface rounded-md border border-dashed border-light-outline-variant">
+                                <p className="font-body text-body-md">Selecione um cliente acima para começar.</p>
                             </div>
                         )}
                     </div>
@@ -1361,16 +1387,22 @@ export default function DashboardPage() {
                 className="max-w-4xl"
             >
                 <div className="flex flex-col items-center gap-4">
-                    <div className="w-full relative overflow-hidden rounded-lg border border-border bg-black/40">
+                    <div className="w-full relative overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low p-2">
                         {previewImage && (
                             <img
                                 src={previewImage.url}
                                 alt={previewImage.title}
-                                className="max-h-[70vh] w-auto mx-auto object-contain"
+                                className="max-h-[70vh] w-auto mx-auto object-contain rounded"
                             />
                         )}
                     </div>
-                    <Button onClick={() => setPreviewImage(null)}>Fechar</Button>
+                    <button
+                        type="button"
+                        onClick={() => setPreviewImage(null)}
+                        className="px-gutter-lg py-gutter-sm rounded bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-lg transition-colors"
+                    >
+                        Fechar
+                    </button>
                 </div>
             </Modal>
         </div>

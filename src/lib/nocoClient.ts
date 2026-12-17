@@ -15,7 +15,8 @@ export const NOCO_TABLES: Record<string, string> = {
   publicacoes_design_online: 'mxjcuwmj3nto8b4',
   design_online_layouts_clientes: 'm9rwvi14in3v8i3',
   design_online_layouts_disparos: 'mpx1lfm8jylzo1f',
-  design_online_stories_veiculos: 'mo37qmn7r4z9ot0'
+  design_online_stories_veiculos: 'mo37qmn7r4z9ot0',
+  design_online_stories_seg_sab: 'mbo8oxx4hddo9bd'
 };
 
 export class NocoQueryBuilder<T = any> {
@@ -310,10 +311,15 @@ export class NocoQueryBuilder<T = any> {
             return { data: [], error: null };
           }
 
-          const patchPayload = items.map((item: any) => ({
-            id: item.id || item.Id || item.email,
-            ...updates
-          }));
+          const patchPayload = items.map((item: any) => {
+            if (parent.tableName === 'usuarios' || (item.id === undefined && item.Id === undefined && item.email !== undefined)) {
+              return { email: item.email, ...updates };
+            }
+            return {
+              id: item.id || item.Id || item.email,
+              ...updates
+            };
+          });
 
           const url = `${NOCO_URL}/api/v2/tables/${parent.tableId}/records`;
           const patchRes = await fetch(url, {

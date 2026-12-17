@@ -111,91 +111,97 @@ export function ImageEditor({ isOpen, onClose, imageUrl, onSave, isSaving = fals
                 </div>
 
                 {/* Sidebar Controls - Fixed width 320px to prevent squashing */}
-                <div className="w-full lg:w-80 shrink-0 flex flex-col gap-6 overflow-y-auto pr-1">
+                <div className="w-full lg:w-80 shrink-0 flex flex-col gap-5 overflow-y-auto pr-1">
 
                     {/* Output Dimensions Panel */}
-                    <div className="bg-white/5 p-6 rounded-xl border border-white/10 flex flex-col gap-5 shadow-lg active:ring-1 ring-white/10">
+                    <div className="bg-light-surface-container-low p-5 rounded-xl border border-light-outline-variant flex flex-col gap-4">
                         <div className="flex items-center justify-between">
-                            <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                                <Expand size={20} className="text-indigo-400" />
+                            <h3 className="font-title text-title-md text-light-on-surface flex items-center gap-2">
+                                <Expand size={18} className="text-light-primary" />
                                 Saída (px)
                             </h3>
-                            <Button size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground hover:text-white" onClick={toggleLock} title={lockedRatio ? "Desbloquear Proporção" : "Bloquear Proporção"}>
+                            <button
+                                type="button"
+                                className="h-9 w-9 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:text-light-primary hover:bg-light-primary-soft flex items-center justify-center transition-colors"
+                                onClick={toggleLock}
+                                title={lockedRatio ? "Desbloquear Proporção" : "Bloquear Proporção"}
+                            >
                                 {lockedRatio ? <Lock size={16} /> : <Unlock size={16} />}
-                            </Button>
+                            </button>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider pl-1">Largura</label>
-                                <div className="relative">
-                                    <Input
-                                        type="number"
-                                        value={outputSize.w}
-                                        onChange={(e) => handleDimensionChange('w', Number(e.target.value))}
-                                        className="bg-black/30 border-white/10 h-10 font-mono text-center focus:border-indigo-500 transition-all font-medium text-white px-2"
-                                    />
-                                </div>
+                                <label className="text-[10px] font-bold text-light-on-surface-variant uppercase tracking-wider pl-1">Largura</label>
+                                <input
+                                    type="number"
+                                    value={outputSize.w}
+                                    onChange={(e) => handleDimensionChange('w', Number(e.target.value))}
+                                    className="w-full rounded border border-light-outline-variant bg-light-surface h-10 font-mono text-center focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none transition-all font-medium text-light-on-surface px-2"
+                                />
                             </div>
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider pl-1">Altura</label>
-                                <div className="relative">
-                                    <Input
-                                        type="number"
-                                        value={outputSize.h}
-                                        onChange={(e) => handleDimensionChange('h', Number(e.target.value))}
-                                        className="bg-black/30 border-white/10 h-10 font-mono text-center focus:border-indigo-500 transition-all font-medium text-white px-2"
-                                    />
-                                </div>
+                                <label className="text-[10px] font-bold text-light-on-surface-variant uppercase tracking-wider pl-1">Altura</label>
+                                <input
+                                    type="number"
+                                    value={outputSize.h}
+                                    onChange={(e) => handleDimensionChange('h', Number(e.target.value))}
+                                    className="w-full rounded border border-light-outline-variant bg-light-surface h-10 font-mono text-center focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none transition-all font-medium text-light-on-surface px-2"
+                                />
                             </div>
                         </div>
                     </div>
 
                     {/* Presets Grid */}
-                    <div className="bg-white/5 p-6 rounded-xl border border-white/10 flex flex-col gap-4">
-                        <h3 className="text-sm font-medium text-gray-300">Formatos Prontos</h3>
-                        <div className="grid grid-cols-2 gap-3">
-                            <Button variant="outline" className="h-10 text-xs justify-start border-white/10 hover:bg-white/5 hover:text-white" onClick={() => setPreset(1080, 1080)}>
-                                <div className="mr-2 h-3 w-3 border border-current rounded-sm bg-current/20"></div>
+                    <div className="bg-light-surface-container-low p-5 rounded-xl border border-light-outline-variant flex flex-col gap-3">
+                        <h3 className="font-label text-label-sm text-light-on-surface">Formatos Prontos</h3>
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <button type="button" className="h-10 px-3 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:border-light-primary hover:bg-light-primary-soft hover:text-light-primary text-xs font-medium inline-flex items-center justify-start transition-colors" onClick={() => setPreset(1080, 1080)}>
+                                <div className="mr-2 h-3 w-3 border border-current rounded-sm bg-current/15" />
                                 Square (1:1)
-                            </Button>
-                            <Button variant="outline" className="h-10 text-xs justify-start border-white/10 hover:bg-white/5 hover:text-white" onClick={() => setPreset(1080, 1350)}>
-                                <div className="mr-2 h-3.5 w-3 border border-current rounded-sm bg-current/20"></div>
+                            </button>
+                            <button type="button" className="h-10 px-3 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:border-light-primary hover:bg-light-primary-soft hover:text-light-primary text-xs font-medium inline-flex items-center justify-start transition-colors" onClick={() => setPreset(1080, 1350)}>
+                                <div className="mr-2 h-3.5 w-3 border border-current rounded-sm bg-current/15" />
                                 Portrait (4:5)
-                            </Button>
-                            <Button variant="outline" className="h-10 text-xs justify-start border-white/10 hover:bg-white/5 hover:text-white" onClick={() => setPreset(1080, 1920)}>
-                                <div className="mr-2 h-4 w-2.5 border border-current rounded-sm bg-current/20"></div>
+                            </button>
+                            <button type="button" className="h-10 px-3 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:border-light-primary hover:bg-light-primary-soft hover:text-light-primary text-xs font-medium inline-flex items-center justify-start transition-colors" onClick={() => setPreset(1080, 1920)}>
+                                <div className="mr-2 h-4 w-2.5 border border-current rounded-sm bg-current/15" />
                                 Stories (9:16)
-                            </Button>
-                            <Button variant="outline" className="h-10 text-xs justify-start border-white/10 hover:bg-white/5 hover:text-white" onClick={() => setPreset(1920, 1080)}>
-                                <div className="mr-2 h-2.5 w-4 border border-current rounded-sm bg-current/20"></div>
+                            </button>
+                            <button type="button" className="h-10 px-3 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:border-light-primary hover:bg-light-primary-soft hover:text-light-primary text-xs font-medium inline-flex items-center justify-start transition-colors" onClick={() => setPreset(1920, 1080)}>
+                                <div className="mr-2 h-2.5 w-4 border border-current rounded-sm bg-current/15" />
                                 Landscape
-                            </Button>
+                            </button>
                         </div>
                     </div>
 
                     {/* Actions Footer */}
-                    <div className="mt-auto flex flex-col gap-3 pt-4">
-                        <Button
-                            className="w-full !bg-white !text-slate-950 hover:!bg-white/90 font-bold py-6 shadow-xl shadow-indigo-900/20"
+                    <div className="mt-auto flex flex-col gap-2.5 pt-2">
+                        <button
+                            type="button"
+                            className="w-full bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-bold py-3.5 px-4 rounded-lg inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                             onClick={handleSave}
                             disabled={isSaving}
                         >
                             {isSaving ? (
                                 <>
-                                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                                    Salvando...
+                                    <Loader2 className="h-5 w-5 animate-spin" />
+                                    <span>Salvando...</span>
                                 </>
                             ) : (
                                 <>
-                                    <Check className="mr-2 h-5 w-5" />
-                                    Confirmar & Salvar
+                                    <Check className="h-5 w-5" />
+                                    <span>Confirmar &amp; Salvar</span>
                                 </>
                             )}
-                        </Button>
-                        <Button variant="ghost" className="w-full text-muted-foreground hover:text-white" onClick={onClose}>
+                        </button>
+                        <button
+                            type="button"
+                            className="w-full py-2.5 px-4 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                            onClick={onClose}
+                        >
                             Cancelar
-                        </Button>
+                        </button>
                     </div>
 
                 </div>

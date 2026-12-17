@@ -16,37 +16,37 @@ interface WeeklyTrendProps {
 export default function WeeklyTrend({ data, isLoading }: WeeklyTrendProps) {
     if (isLoading) {
         return (
-            <div className="h-80 bg-gray-800 rounded-xl border border-gray-700 animate-pulse flex items-center justify-center">
-                <span className="text-gray-500">Carregando tendência semanal...</span>
+            <div className="h-80 bg-light-surface rounded-md border border-light-outline-variant animate-pulse flex items-center justify-center">
+                <span className="text-light-on-surface-variant text-body-sm">Carregando tendência semanal...</span>
             </div>
         );
     }
 
     if (!data || data.length === 0) {
         return (
-            <div className="h-80 bg-gray-800 rounded-xl border border-gray-700 flex items-center justify-center">
-                <span className="text-gray-400">Sem dados semanais</span>
+            <div className="h-80 bg-light-surface rounded-md border border-light-outline-variant flex items-center justify-center">
+                <span className="text-light-on-surface-variant text-body-sm">Sem dados semanais</span>
             </div>
         );
     }
 
     return (
-        <div className="bg-gray-800 p-6 rounded-xl border border-gray-700">
-            <h3 className="text-lg font-semibold text-white mb-6">Distribuição por Dia da Semana</h3>
+        <article className="bg-light-surface p-gutter-lg rounded-md border border-light-outline-variant shadow-xs">
+            <h3 className="font-title text-title-md text-light-on-surface mb-gutter-md">Distribuição por Dia da Semana</h3>
             <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-                        <XAxis dataKey="day" stroke="#9CA3AF" />
-                        <YAxis stroke="#9CA3AF" allowDecimals={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E2EAF5" vertical={false} />
+                        <XAxis dataKey="day" stroke="#475569" tick={{ fill: '#475569', fontSize: 12 }} />
+                        <YAxis stroke="#475569" tick={{ fill: '#475569', fontSize: 12 }} allowDecimals={false} />
                         <Tooltip
-                            cursor={{ fill: '#374151' }}
-                            contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#fff' }}
+                            cursor={{ fill: '#EFF4FB' }}
+                            contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#CBD5E1', borderRadius: '8px', color: '#0F172A' }}
                         />
-                        <Bar dataKey="count" fill="#F59E0B" radius={[4, 4, 0, 0]} name="Artes Geradas" />
+                        <Bar dataKey="count" fill="#4D5B94" radius={[4, 4, 0, 0]} name="Artes Geradas" />
                     </BarChart>
                 </ResponsiveContainer>
             </div>
-        </div>
+        </article>
     );
 }

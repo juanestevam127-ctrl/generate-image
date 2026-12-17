@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { verifyLoginAction, loadInitialDataAction } from "@/app/actions";
 import { SocialAccount } from "@/lib/socialAccounts";
+import { PermissionKey } from "@/lib/permissions";
 import { 
     addClientAction, 
     updateClientAction, 
@@ -14,6 +15,7 @@ import {
     updateLayoutClientAction,
     deleteLayoutClientAction,
     registerUserAction,
+    updateUserAction,
     removeUserAction
 } from "@/app/actions/clients";
 
@@ -26,10 +28,11 @@ export interface User {
     email: string;
     role: UserRole;
     name?: string; // Optional name
+    permissions?: PermissionKey[] | null;
 }
 
 // Internal type for storage (includes password)
-interface UserAccount extends User {
+export interface UserAccount extends User {
     password: string;
 }
 
@@ -139,8 +142,9 @@ interface StoreContextType {
     logout: () => void;
 
     // User Management (Admin only)
-    registeredUsers: UserAccount[]; // In a real app, we wouldn't expose passwords, but for this MVP client-side store it's needed for management listing/checking
+    registeredUsers: UserAccount[];
     registerUser: (user: UserAccount) => Promise<void>;
+    updateUser: (email: string, updates: { name?: string; role?: UserRole; password?: string; permissions?: PermissionKey[] | null }) => Promise<boolean>;
     removeUser: (email: string) => Promise<void>;
 
     // Data
@@ -248,7 +252,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 setClients(formattedClients);
 
                 // Set users
-                setRegisteredUsers(usersData || []);
+                const loadedUsers: UserAccount[] = usersData || [];
+                setRegisteredUsers(loadedUsers);
+
+                // Sync active session user's role/name/permissions from server DB so updates take effect immediately
+                if (savedUser) {
+                    try {
+                        const parsedSaved = JSON.parse(savedUser);
+                        const freshMatch = loadedUsers.find(
+                            (u) => u.email.toLowerCase() === String(parsedSaved?.email || "").toLowerCase()
+                        );
+                        if (freshMatch) {
+                            const { password: _pw, ...safeFresh } = freshMatch;
+                            setUser(safeFresh);
+                        }
+                    } catch (e) { }
+                }
 
                 // Map layouts
                 const formattedLayouts = (layoutData || []).map((l: any) => ({
@@ -357,13 +376,51 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
 
     // User Management Actions
-    const registerUser = async (data: any) => {
-        const result = await registerUserAction(data);
+    const registerUser = async (data: UserAccount) => {
+        const cleanData: UserAccount = {
+            ...data,
+            email: data.email.trim().toLowerCase(),
+        };
+        const result = await registerUserAction(cleanData);
         if (!result.success) {
-            alert("Erro ao cadastrar usuário via servidor.");
+            alert("Erro ao cadastrar usuário via servidor: " + (result.error || ""));
             return;
         }
-        setRegisteredUsers((prev) => [...prev, data]);
+        setRegisteredUsers((prev) => [...prev, cleanData]);
+    };
+
+    const updateUser = async (
+        email: string,
+        updates: { name?: string; role?: UserRole; password?: string; permissions?: PermissionKey[] | null }
+    ): Promise<boolean> => {
+        const result = await updateUserAction(email, updates);
+        if (!result.success) {
+            alert("Erro ao atualizar usuário: " + (result.error || ""));
+            return false;
+        }
+        setRegisteredUsers((prev) =>
+            prev.map((u) => {
+                if (u.email.toLowerCase() !== email.toLowerCase()) return u;
+                return {
+                    ...u,
+                    ...(updates.name !== undefined ? { name: updates.name } : {}),
+                    ...(updates.role !== undefined ? { role: updates.role } : {}),
+                    ...(updates.password && updates.password.trim() !== "" ? { password: updates.password } : {}),
+                    ...(updates.permissions !== undefined ? { permissions: updates.permissions } : {}),
+                };
+            })
+        );
+        // Update active logged-in user if editing self
+        setUser((prev) => {
+            if (!prev || prev.email.toLowerCase() !== email.toLowerCase()) return prev;
+            return {
+                ...prev,
+                ...(updates.name !== undefined ? { name: updates.name } : {}),
+                ...(updates.role !== undefined ? { role: updates.role } : {}),
+                ...(updates.permissions !== undefined ? { permissions: updates.permissions } : {}),
+            };
+        });
+        return true;
     };
 
     const removeUser = async (email: string) => {
@@ -524,6 +581,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 logout,
                 registeredUsers,
                 registerUser,
+                updateUser,
                 removeUser,
                 clients,
                 addClient,

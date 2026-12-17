@@ -16,42 +16,43 @@ interface HourlyDistributionProps {
 export default function HourlyDistribution({ data, isLoading }: HourlyDistributionProps) {
     if (isLoading) {
         return (
-            <div className="h-80 bg-gray-800 rounded-xl border border-gray-700 animate-pulse flex items-center justify-center">
-                <span className="text-gray-500">Carregando distribuição horária...</span>
+            <div className="h-80 bg-light-surface rounded-md border border-light-outline-variant animate-pulse flex items-center justify-center">
+                <span className="text-light-on-surface-variant text-body-sm">Carregando distribuição horária...</span>
             </div>
         );
     }
 
     if (!data || data.length === 0) {
         return (
-            <div className="h-80 bg-gray-800 rounded-xl border border-gray-700 flex items-center justify-center">
-                <span className="text-gray-400">Sem dados horários</span>
+            <div className="h-80 bg-light-surface rounded-md border border-light-outline-variant flex items-center justify-center">
+                <span className="text-light-on-surface-variant text-body-sm">Sem dados horários</span>
             </div>
         );
     }
 
     return (
-        <div className="bg-gray-800 p-6 rounded-xl border border-gray-700">
-            <h3 className="text-lg font-semibold text-white mb-6">Horários de Maior Geração</h3>
+        <article className="bg-light-surface p-gutter-lg rounded-md border border-light-outline-variant shadow-xs">
+            <h3 className="font-title text-title-md text-light-on-surface mb-gutter-md">Horários de Maior Geração</h3>
             <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E2EAF5" vertical={false} />
                         <XAxis
                             dataKey="hour"
-                            stroke="#9CA3AF"
+                            stroke="#475569"
+                            tick={{ fill: '#475569', fontSize: 12 }}
                             tickFormatter={(hour) => `${hour}h`}
                         />
-                        <YAxis stroke="#9CA3AF" allowDecimals={false} />
+                        <YAxis stroke="#475569" tick={{ fill: '#475569', fontSize: 12 }} allowDecimals={false} />
                         <Tooltip
-                            cursor={{ fill: '#374151' }}
-                            contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#fff' }}
+                            cursor={{ fill: '#EFF4FB' }}
+                            contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#CBD5E1', borderRadius: '8px', color: '#0F172A' }}
                             labelFormatter={(hour) => `${hour}:00 - ${hour}:59`}
                         />
-                        <Bar dataKey="count" fill="#3B82F6" radius={[4, 4, 0, 0]} name="Artes Geradas" />
+                        <Bar dataKey="count" fill="#0037B0" radius={[4, 4, 0, 0]} name="Artes Geradas" />
                     </BarChart>
                 </ResponsiveContainer>
             </div>
-        </div>
+        </article>
     );
 }

@@ -34,7 +34,11 @@ function normalizeName(name) {
 }
 
 async function uploadToR2(url, prefixName, suffix) {
-    const res = await fetch(url);
+    const res = await fetch(url, {
+        headers: {
+            Authorization: CLICKUP_TOKEN
+        }
+    });
     if (!res.ok) throw new Error(`Falha ao baixar imagem do ClickUp: ${res.statusText}`);
     const arrayBuffer = await res.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
@@ -134,34 +138,26 @@ async function main() {
         // Segunda
         if (segAttachment) {
             const imgUrl = segAttachment.url || segAttachment.url_w_query;
-            if (nocoClient.guide_stories_segunda && nocoClient.guide_stories_segunda.includes("artesdesignonline.com.br")) {
-                console.log(`  - Stories Segunda já configurado: ${nocoClient.guide_stories_segunda}`);
-            } else {
-                try {
-                    console.log(`  - Enviando Stories Segunda para R2... (${segAttachment.title})`);
-                    const r2Url = await uploadToR2(imgUrl, nocoClient.name, "segunda");
-                    updates.guide_stories_segunda = r2Url;
-                    console.log(`    ✓ Upload concluído: ${r2Url}`);
-                } catch (e) {
-                    console.error(`    ✗ Erro no upload Segunda: ${e.message}`);
-                }
+            try {
+                console.log(`  - Enviando Stories Segunda para R2... (${segAttachment.title})`);
+                const r2Url = await uploadToR2(imgUrl, nocoClient.name, "segunda");
+                updates.guide_stories_segunda = r2Url;
+                console.log(`    ✓ Upload concluído: ${r2Url}`);
+            } catch (e) {
+                console.error(`    ✗ Erro no upload Segunda: ${e.message}`);
             }
         }
 
         // Sábado
         if (sabAttachment) {
             const imgUrl = sabAttachment.url || sabAttachment.url_w_query;
-            if (nocoClient.guide_stories_sabado && nocoClient.guide_stories_sabado.includes("artesdesignonline.com.br")) {
-                console.log(`  - Stories Sábado já configurado: ${nocoClient.guide_stories_sabado}`);
-            } else {
-                try {
-                    console.log(`  - Enviando Stories Sábado para R2... (${sabAttachment.title})`);
-                    const r2Url = await uploadToR2(imgUrl, nocoClient.name, "sabado");
-                    updates.guide_stories_sabado = r2Url;
-                    console.log(`    ✓ Upload concluído: ${r2Url}`);
-                } catch (e) {
-                    console.error(`    ✗ Erro no upload Sábado: ${e.message}`);
-                }
+            try {
+                console.log(`  - Enviando Stories Sábado para R2... (${sabAttachment.title})`);
+                const r2Url = await uploadToR2(imgUrl, nocoClient.name, "sabado");
+                updates.guide_stories_sabado = r2Url;
+                console.log(`    ✓ Upload concluído: ${r2Url}`);
+            } catch (e) {
+                console.error(`    ✗ Erro no upload Sábado: ${e.message}`);
             }
         }
 

@@ -15,13 +15,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
                 className={cn(
                     "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
                     {
-                        // Variant Styles
-                        "bg-white text-black hover:bg-neutral-200 shadow-md font-bold": variant === "default",
+                        // Variant Styles (theme-aware via CSS variables)
+                        "bg-primary text-primary-foreground hover:opacity-90 shadow-sm font-bold": variant === "default",
                         "bg-red-600 text-white hover:bg-red-700 shadow-sm": variant === "destructive",
-                        "border border-white/20 bg-transparent text-white hover:bg-white/10": variant === "outline",
-                        "bg-zinc-900 text-white border border-white/20 hover:bg-zinc-800": variant === "secondary",
-                        "hover:bg-white/10 text-white hover:text-white": variant === "ghost",
-                        "text-indigo-400 underline-offset-4 hover:underline": variant === "link",
+                        "border border-border bg-transparent text-foreground hover:bg-accent hover:text-accent-foreground": variant === "outline",
+                        "bg-secondary text-secondary-foreground border border-border hover:opacity-90": variant === "secondary",
+                        "hover:bg-accent text-foreground hover:text-accent-foreground": variant === "ghost",
+                        "text-primary underline-offset-4 hover:underline": variant === "link",
 
                         // Size Styles
                         "h-10 px-4 py-2": size === "default",

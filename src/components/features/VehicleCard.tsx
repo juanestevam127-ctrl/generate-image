@@ -79,49 +79,51 @@ export function VehicleCard({
     };
 
     return (
-        <Card className="bg-zinc-900 border-white/10 overflow-hidden shadow-xl flex flex-col group">
-            <div 
-                className="relative h-48 bg-black flex items-center justify-center overflow-hidden"
+        <article className="bg-light-surface border border-light-outline-variant rounded-md overflow-hidden shadow-xs flex flex-col group">
+            <div
+                className="relative aspect-video bg-light-surface-dim flex items-center justify-center overflow-hidden"
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}
             >
                 {thumbnail ? (
-                    <img 
-                        src={thumbnail} 
-                        className="w-full h-full object-cover transition-opacity duration-300 opacity-90 group-hover:opacity-100" 
-                        alt="Preview" 
+                    <img
+                        src={thumbnail}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                        alt="Preview"
                     />
                 ) : (
-                    <div className="text-gray-500 flex flex-col items-center">
-                        <ImageIcon size={24} className="mb-2 opacity-50" />
+                    <div className="text-light-on-surface-variant flex flex-col items-center">
+                        <ImageIcon size={24} className="mb-2 opacity-60" />
                         <span className="text-xs">Sem imagem</span>
                     </div>
                 )}
-                
+
                 {isHovered && fotos.length > 1 && (
-                    <div className="absolute inset-0 flex items-center justify-between px-2 bg-black/20">
-                        <button 
+                    <div className="absolute inset-0 flex items-center justify-between px-2 bg-black/15">
+                        <button
+                            type="button"
                             onClick={(e) => { e.stopPropagation(); setCurrentImageIndex(p => p > 0 ? p - 1 : fotos.length - 1); }}
-                            className="bg-black/50 p-1.5 rounded-full text-white hover:bg-black/80 transition"
+                            className="bg-navy-rail/75 p-1.5 rounded-full text-white hover:bg-navy-rail transition"
                         >
-                            <ChevronLeft size={20} />
+                            <ChevronLeft size={18} />
                         </button>
-                        <button 
+                        <button
+                            type="button"
                             onClick={(e) => { e.stopPropagation(); setCurrentImageIndex(p => p < fotos.length - 1 ? p + 1 : 0); }}
-                            className="bg-black/50 p-1.5 rounded-full text-white hover:bg-black/80 transition"
+                            className="bg-navy-rail/75 p-1.5 rounded-full text-white hover:bg-navy-rail transition"
                         >
-                            <ChevronRight size={20} />
+                            <ChevronRight size={18} />
                         </button>
-                    </div>
-                )}
-                
-                {fotos.length > 1 && (
-                    <div className="absolute bottom-2 right-2 bg-black/60 px-2 py-1 rounded text-white text-xs">
-                        {currentImageIndex + 1} / {fotos.length}
                     </div>
                 )}
 
-                <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
+                {fotos.length > 1 && (
+                    <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-navy-rail text-white font-mono text-mono-sm">
+                        {currentImageIndex + 1} / {fotos.length}
+                    </span>
+                )}
+
+                <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
                     {onViewHistory && (
                         <button
                             type="button"
@@ -129,44 +131,47 @@ export function VehicleCard({
                                 e.stopPropagation();
                                 onViewHistory(vehicle);
                             }}
-                            className="bg-black/60 hover:bg-black/90 text-amber-400 p-1.5 rounded shadow-lg backdrop-blur-sm transition border border-white/10"
+                            className="bg-light-surface/95 hover:bg-light-surface text-warning p-1.5 rounded shadow-sm border border-light-outline-variant transition"
                             title="Ver Histórico / Logs do Veículo"
                         >
                             <Clock size={13} />
                         </button>
                     )}
-                    <span className="bg-indigo-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow-lg">
+                    <span className="bg-[#0037B0] text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm">
                         NOVO VEÍCULO
                     </span>
                 </div>
             </div>
-            
-            <div className="p-4 flex-1 flex flex-col">
-                <h3 className="text-sm font-bold text-white mb-1 truncate uppercase" title={titulo as string}>
-                    {titulo as string}
-                </h3>
-                <p className="text-xs text-gray-400 mb-4 line-clamp-2">
-                    {detalhes}
-                </p>
-                <div className="mt-auto pt-4 border-t border-white/5 flex flex-col gap-2">
-                    <Button 
+
+            <div className="p-gutter-md flex-1 flex flex-col gap-gutter-sm">
+                <div className="flex flex-col gap-gutter-xs">
+                    <h3 className="font-title text-title-md text-light-on-surface truncate uppercase" title={titulo as string}>
+                        {titulo as string}
+                    </h3>
+                    <p className="font-body text-body-sm text-light-on-surface-variant line-clamp-2">
+                        {detalhes || "Detalhes não informados"}
+                    </p>
+                </div>
+                <div className="mt-auto pt-gutter-sm border-t border-light-outline-variant flex flex-col gap-gutter-xs">
+                    <button
+                        type="button"
                         onClick={() => onAdd(vehicle)}
-                        className="w-full !bg-indigo-600 hover:!bg-indigo-500 !text-white text-sm shadow-md"
+                        className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-lg transition-colors duration-state-change"
                     >
-                        <Plus className="w-4 h-4 mr-2" />
-                        Preencher na Tabela
-                    </Button>
-                    <Button 
+                        <Plus className="w-4 h-4" />
+                        <span>Preencher na Tabela</span>
+                    </button>
+                    <button
+                        type="button"
                         onClick={handleDownloadAll}
                         disabled={isDownloading || fotos.length === 0}
-                        variant="outline"
-                        className="w-full bg-white/5 hover:bg-white/10 text-gray-300 border-white/10 text-sm shadow-md"
+                        className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        {isDownloading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <DownloadCloud className="w-4 h-4 mr-2" />}
-                        {isDownloading ? "Baixando..." : `Baixar Fotos (${fotos.length})`}
-                    </Button>
+                        {isDownloading ? <Loader2 className="w-4 h-4 animate-spin text-light-primary" /> : <DownloadCloud className="w-4 h-4 text-light-primary" />}
+                        <span>{isDownloading ? "Baixando..." : `Baixar Fotos (${fotos.length})`}</span>
+                    </button>
                 </div>
             </div>
-        </Card>
+        </article>
     );
 }

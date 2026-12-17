@@ -48,20 +48,22 @@ export default function AnalyticsView({ isSold }: AnalyticsViewProps) {
     });
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-500">
+        <div className="flex flex-col gap-gutter-lg animate-in fade-in duration-300">
             {/* Header & Filters */}
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 bg-gray-900/50 p-6 rounded-2xl border border-white/5">
-                <div>
-                    <h2 className="text-2xl font-bold text-white">
-                        Visão Geral
-                    </h2>
-                    <p className="text-gray-400 mt-1">
-                        Performance de geração de artes
-                    </p>
+            <section className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+                    <div className="flex flex-col gap-gutter-xs">
+                        <h2 className="font-headline text-headline-md text-light-on-surface">
+                            Visão Geral
+                        </h2>
+                        <p className="font-body text-body-sm text-light-on-surface-variant">
+                            Performance de geração de artes
+                        </p>
+                    </div>
                 </div>
 
-                <div className="flex flex-col md:flex-row gap-4">
-                    <div className="w-full md:w-64">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-end pt-gutter-sm border-t border-light-outline-variant">
+                    <div className="lg:col-span-4">
                         <ClientSelector
                             clients={clientNames}
                             selectedClient={selectedClient}
@@ -69,8 +71,8 @@ export default function AnalyticsView({ isSold }: AnalyticsViewProps) {
                             isLoading={false}
                         />
                     </div>
-                    <div className="flex flex-col">
-                        <label className="block text-sm font-medium text-gray-400 mb-1">
+                    <div className="lg:col-span-8 flex flex-col gap-gutter-xs">
+                        <label className="font-label text-label-sm text-light-on-surface-variant uppercase">
                             Período
                         </label>
                         <DateFilter
@@ -79,7 +81,7 @@ export default function AnalyticsView({ isSold }: AnalyticsViewProps) {
                         />
                     </div>
                 </div>
-            </div>
+            </section>
 
             {/* Metrics Cards */}
             <MetricsCards
@@ -89,12 +91,12 @@ export default function AnalyticsView({ isSold }: AnalyticsViewProps) {
             />
 
             {/* Charts Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Row 1: Evolution (2/3) + Format Dist (1/3) */}
-                <div className="lg:col-span-2 flex flex-col h-full">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
+                {/* Row 1: Evolution (8 cols) + Format Dist (4 cols) */}
+                <div className="lg:col-span-8 flex flex-col h-full">
                     <EvolutionChart data={evolution} isLoading={isLoading} />
                 </div>
-                <div className="h-full">
+                <div className="lg:col-span-4 h-full">
                     <FormatDistribution
                         feed={metrics?.feed || 0}
                         stories={metrics?.stories || 0}
@@ -104,32 +106,23 @@ export default function AnalyticsView({ isSold }: AnalyticsViewProps) {
 
                 {/* Row 2: Logic Split based on View */}
                 {selectedClient ? (
-                    <>
-                        {/* Specific Client View: Hourly + Weekly Side by Side */}
-                        {/* We use a nested grid strategy or just force them into the flexible grid */}
-                        <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <HourlyDistribution data={hourly} isLoading={isLoading} />
-                            <WeeklyTrend data={weekly} isLoading={isLoading} />
-                        </div>
-                    </>
+                    <div className="lg:col-span-12 grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                        <HourlyDistribution data={hourly} isLoading={isLoading} />
+                        <WeeklyTrend data={weekly} isLoading={isLoading} />
+                    </div>
                 ) : (
-                    <>
-                        {/* All Clients View: Ranking takes full width to match row 1 width aesthetics */}
-                        <div className="lg:col-span-3">
-                            <ClientRanking data={ranking} isLoading={isLoading} />
-                        </div>
-                    </>
+                    <div className="lg:col-span-12">
+                        <ClientRanking data={ranking} isLoading={isLoading} />
+                    </div>
                 )}
             </div>
 
             {/* Detailed Table */}
-            <div className="pt-2">
-                <DetailedTable
-                    data={tableData}
-                    isLoading={isLoading}
-                    selectedClient={selectedClient}
-                />
-            </div>
+            <DetailedTable
+                data={tableData}
+                isLoading={isLoading}
+                selectedClient={selectedClient}
+            />
 
             {/* Vehicle Analysis Section - Hidden for Sold View as per request */}
             {!isSold && (

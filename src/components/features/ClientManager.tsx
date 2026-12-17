@@ -464,48 +464,54 @@ export function ClientManager() {
     }, [clients, statusFilter, searchFilter]);
 
     return (
-        <>
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+        <section className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg space-y-6 shadow-xs">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                    <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-400">
+                    <h2 className="font-headline text-headline-md text-light-on-surface">
                         Gerenciamento de Clientes
                     </h2>
                     {/* Contadores de Clientes */}
-                    <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
-                        <span>Total: <strong className="text-white font-mono">{totalGeral}</strong></span>
+                    <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-light-on-surface-variant">
+                        <span>Total: <strong className="text-light-on-surface font-mono">{totalGeral}</strong></span>
                         <span>•</span>
                         <span className="flex items-center gap-1">
-                            <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                            Ativos: <strong className="text-emerald-400 font-mono">{totalAtivos}</strong>
+                            <span className="w-2 h-2 rounded-full bg-success"></span>
+                            Ativos: <strong className="text-on-success-container font-mono">{totalAtivos}</strong>
                         </span>
                         <span>•</span>
                         <span className="flex items-center gap-1">
-                            <span className="w-2 h-2 rounded-full bg-red-400"></span>
-                            Inativos: <strong className="text-red-400 font-mono">{totalInativos}</strong>
+                            <span className="w-2 h-2 rounded-full bg-light-error"></span>
+                            Inativos: <strong className="text-light-error font-mono">{totalInativos}</strong>
                         </span>
                     </div>
                 </div>
 
-                <Button onClick={openNewClientModal} className="bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-900/20">
-                    <Plus className="w-4 h-4 mr-2" /> Novo Cliente
-                </Button>
+                <button
+                    type="button"
+                    onClick={openNewClientModal}
+                    className="inline-flex items-center gap-2 px-gutter-md py-gutter-sm rounded bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-lg transition-colors"
+                >
+                    <Plus className="w-4 h-4" />
+                    <span>Novo Cliente</span>
+                </button>
             </div>
 
             {/* Barra de Filtros e Busca */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-6 bg-black/30 p-2.5 rounded-xl border border-white/5">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-light-surface-container-low p-3 rounded-lg border border-light-outline-variant">
                 {/* Campo de Busca */}
                 <div className="relative w-full sm:w-80">
-                    <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
-                    <Input
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant pointer-events-none" />
+                    <input
                         value={searchFilter}
                         onChange={(e) => setSearchFilter(e.target.value)}
                         placeholder="Buscar por nome do cliente..."
-                        className="pl-9 h-9 bg-black/40 border-white/10 text-xs focus:border-indigo-500"
+                        className="w-full pl-9 pr-8 h-9 rounded border border-light-outline-variant bg-light-surface text-xs text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                     />
                     {searchFilter && (
                         <button
+                            type="button"
                             onClick={() => setSearchFilter("")}
-                            className="absolute right-2.5 top-2.5 text-gray-500 hover:text-white"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-on-surface-variant hover:text-light-on-surface"
                         >
                             <X size={14} />
                         </button>
@@ -513,99 +519,110 @@ export function ClientManager() {
                 </div>
 
                 {/* Filtro por Status */}
-                <div className="flex bg-black/50 p-1 rounded-lg border border-white/10 self-stretch sm:self-auto justify-center">
+                <div className="flex bg-light-surface p-1 rounded-lg border border-light-outline-variant self-stretch sm:self-auto justify-center gap-1">
                     <button
+                        type="button"
                         onClick={() => setStatusFilter("todos")}
-                        className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${statusFilter === "todos" ? "bg-indigo-600 text-white shadow-md" : "text-gray-400 hover:text-white"}`}
+                        className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${statusFilter === "todos" ? "bg-[#0037B0] text-white" : "text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"}`}
                     >
                         Todos ({totalGeral})
                     </button>
                     <button
+                        type="button"
                         onClick={() => setStatusFilter("ativos")}
-                        className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${statusFilter === "ativos" ? "bg-emerald-600 text-white shadow-md" : "text-gray-400 hover:text-white"}`}
+                        className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${statusFilter === "ativos" ? "bg-success text-white" : "text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"}`}
                     >
                         Ativos ({totalAtivos})
                     </button>
                     <button
+                        type="button"
                         onClick={() => setStatusFilter("inativos")}
-                        className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${statusFilter === "inativos" ? "bg-red-600 text-white shadow-md" : "text-gray-400 hover:text-white"}`}
+                        className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${statusFilter === "inativos" ? "bg-light-error text-white" : "text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"}`}
                     >
                         Inativos ({totalInativos})
                     </button>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
                 {filteredClients.map((client) => (
-                    <Card key={client.id} className="relative group overflow-hidden border-white/5 hover:border-indigo-500/50 transition-colors">
-                        <CardContent className="p-5">
-                            <div className="flex justify-between items-start mb-2">
-                                <div className="flex items-center gap-2">
-                                    <h3 className="font-semibold text-lg text-white">{client.name}</h3>
-                                    {client.clienteAtivo === false ? (
-                                        <span className="text-[10px] bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded border border-red-500/30 uppercase font-bold">Inativo</span>
-                                    ) : (
-                                        client.storiesQuartaSextaDomingo !== false && (
-                                            <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-500/30 uppercase font-bold" title="Stories Qua/Sex/Dom Ativo">
-                                                Qua/Sex/Dom
-                                            </span>
-                                        )
+                    <article key={client.id} className="relative group bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary rounded-md p-gutter-md transition-colors flex flex-col">
+                        <div className="flex justify-between items-start gap-2 mb-2">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <h3 className="font-title text-title-md text-light-on-surface truncate">{client.name}</h3>
+                                {client.clienteAtivo === false ? (
+                                    <span className="text-[10px] bg-light-error-container text-light-on-error-container px-2 py-0.5 rounded border border-red-200 uppercase font-bold">Inativo</span>
+                                ) : (
+                                    client.storiesQuartaSextaDomingo !== false && (
+                                        <span className="text-[10px] bg-light-primary-soft text-light-on-primary-soft px-2 py-0.5 rounded border border-light-secondary-container uppercase font-bold" title="Stories Qua/Sex/Dom Ativo">
+                                            Qua/Sex/Dom
+                                        </span>
+                                    )
+                                )}
+                            </div>
+                            <div className="flex space-x-1 shrink-0">
+                                <button
+                                    type="button"
+                                    className="h-8 w-8 rounded flex items-center justify-center text-light-on-surface-variant hover:text-light-primary hover:bg-light-primary-soft transition-colors"
+                                    onClick={() => openEditClientModal(client)}
+                                    title="Editar cliente"
+                                >
+                                    <Edit size={15} />
+                                </button>
+                                <button
+                                    type="button"
+                                    className="h-8 w-8 rounded flex items-center justify-center text-light-on-surface-variant hover:text-light-error hover:bg-light-error-container transition-colors"
+                                    onClick={() => {
+                                        if (confirm("Excluir cliente?")) deleteClient(client.id);
+                                    }}
+                                    title="Excluir cliente"
+                                >
+                                    <Trash size={15} />
+                                </button>
+                            </div>
+                        </div>
+                        <p className="text-xs text-light-on-surface-variant truncate mb-3" title={client.webhookUrl}>
+                            Webhook: {client.webhookUrl || "—"}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 mb-3">
+                            {client.layouts && client.layouts.length > 0 ? (
+                                client.layouts.map((lay) => (
+                                    <span key={lay.id} className="inline-flex items-center px-2 py-0.5 rounded-md bg-light-primary-soft text-xs text-light-on-primary-soft border border-light-secondary-container font-medium">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-light-primary mr-1.5" />
+                                        {lay.nome} ({lay.tipo})
+                                    </span>
+                                ))
+                            ) : (
+                                client.columns.map((col) => (
+                                    <span key={col.id} className="inline-flex items-center px-2 py-0.5 rounded-md bg-light-surface text-xs text-light-on-surface-variant border border-light-outline-variant">
+                                        {col.type === "image" ? <ImageIcon size={10} className="mr-1 text-light-primary" /> :
+                                            col.type === "checkbox" ? <CheckSquare size={10} className="mr-1 text-success" /> :
+                                                <Type size={10} className="mr-1 text-light-secondary" />}
+                                        {col.name}
+                                    </span>
+                                ))
+                            )}
+                        </div>
+
+                        {client.divisao_developrs && (
+                            <div className="mt-auto pt-3 border-t border-light-outline-variant flex justify-between items-center">
+                                <span className="text-[10px] text-light-on-surface-variant uppercase font-bold tracking-wider">Divisão Developers</span>
+                                <div className="flex gap-1.5">
+                                    <span className="px-2 py-0.5 rounded-full bg-light-primary-soft text-light-on-primary-soft text-xs font-bold border border-light-secondary-container">
+                                        Grupo {client.divisao_developrs}
+                                    </span>
+                                    {client.horario_developers && (
+                                        <span className="px-2 py-0.5 rounded-full bg-success-container text-on-success-container text-xs font-bold border border-emerald-200">
+                                            {client.horario_developers}
+                                        </span>
                                     )}
                                 </div>
-                                <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-blue-400" onClick={() => openEditClientModal(client)}>
-                                        <Edit size={16} />
-                                    </Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-red-400" onClick={() => {
-                                        if (confirm("Excluir cliente?")) deleteClient(client.id);
-                                    }}>
-                                        <Trash size={16} />
-                                    </Button>
-                                </div>
                             </div>
-                            <p className="text-xs text-muted-foreground truncate mb-4" title={client.webhookUrl}>
-                                Webhook: {client.webhookUrl}
-                            </p>
-                             <div className="flex flex-wrap gap-2 mb-4">
-                                 {client.layouts && client.layouts.length > 0 ? (
-                                     client.layouts.map((lay) => (
-                                         <span key={lay.id} className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-500/10 text-xs text-indigo-300 border border-indigo-500/20">
-                                             <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 mr-1.5" />
-                                             {lay.nome} ({lay.tipo})
-                                         </span>
-                                     ))
-                                 ) : (
-                                     client.columns.map((col) => (
-                                         <span key={col.id} className="inline-flex items-center px-2 py-1 rounded-md bg-white/5 text-xs text-gray-300 border border-white/10">
-                                             {col.type === "image" ? <ImageIcon size={10} className="mr-1 text-purple-400" /> :
-                                                 col.type === "checkbox" ? <CheckSquare size={10} className="mr-1 text-green-400" /> :
-                                                     <Type size={10} className="mr-1 text-blue-400" />}
-                                             {col.name}
-                                         </span>
-                                     ))
-                                 )}
-                             </div>
-                             
-                             {client.divisao_developrs && (
-                                 <div className="pt-3 border-t border-white/5 flex justify-between items-center">
-                                     <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Divisão Developers</span>
-                                     <div className="flex gap-2">
-                                         <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 text-xs font-bold border border-indigo-500/20">
-                                             Grupo {client.divisao_developrs}
-                                         </span>
-                                         {client.horario_developers && (
-                                             <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/20">
-                                                 {client.horario_developers}
-                                             </span>
-                                         )}
-                                     </div>
-                                 </div>
-                             )}
-                         </CardContent>
-                    </Card>
+                        )}
+                    </article>
                 ))}
                 {clients.length === 0 && (
-                    <div className="col-span-full py-12 text-center text-muted-foreground border border-dashed border-white/10 rounded-xl">
+                    <div className="col-span-full py-12 text-center text-light-on-surface-variant border border-dashed border-light-outline-variant rounded-md">
                         Nenhum cliente cadastrado.
                     </div>
                 )}
@@ -620,8 +637,8 @@ export function ClientManager() {
             >
                 <div className="space-y-6 h-full overflow-y-auto pr-2 custom-scrollbar">
                     {!editingClient && nextGroupAndSchedule && (
-                        <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-lg p-3 flex items-center justify-between">
-                            <span className="text-sm text-indigo-300 font-medium tracking-tight">Este cliente será adicionado ao:</span>
+                        <div className="bg-light-primary-soft border border-light-secondary-container rounded-lg p-3 flex items-center justify-between">
+                            <span className="text-sm text-light-primary font-medium tracking-tight">Este cliente será adicionado ao:</span>
                             <div className="flex gap-2">
                                 <span className="bg-indigo-600 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg shadow-indigo-900/20 animate-pulse">
                                     Grupo {nextGroupAndSchedule.divisao_developrs}
@@ -644,7 +661,7 @@ export function ClientManager() {
                         <div className="space-y-2">
                             <label className="text-xs uppercase text-muted-foreground font-bold flex items-center justify-between">
                                 <span>Nome Grupo WhatsApp</span>
-                                {isLoadingUazapiGroups && <span className="text-[10px] text-indigo-400 font-normal animate-pulse">Carregando grupos Uazapi...</span>}
+                                {isLoadingUazapiGroups && <span className="text-[10px] text-light-primary font-normal animate-pulse">Carregando grupos Uazapi...</span>}
                             </label>
                             <div className="space-y-1.5">
                                 <select
@@ -735,10 +752,10 @@ export function ClientManager() {
                             />
                         </div>
                         {/* CONTAS SOCIAIS (FACEBOOK / INSTAGRAM) — SUPORTE A MÚLTIPLAS PÁGINAS */}
-                        <div className="col-span-2 space-y-4 rounded-lg border border-indigo-500/20 bg-indigo-500/5 p-4">
+                        <div className="col-span-2 space-y-4 rounded-lg border border-light-secondary-container bg-light-surface-container-low p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
-                                    <h4 className="text-sm font-bold text-indigo-300">Contas Sociais (Facebook &amp; Instagram)</h4>
+                                    <h4 className="text-sm font-bold text-light-primary">Contas Sociais (Facebook &amp; Instagram)</h4>
                                     <p className="text-[11px] text-muted-foreground">
                                         Configure a página principal e adicione páginas extras se o cliente possuir mais de um perfil.
                                     </p>
@@ -748,7 +765,7 @@ export function ClientManager() {
                                     size="sm"
                                     variant="outline"
                                     onClick={handleAddExtraSocialAccount}
-                                    className="border-indigo-500/40 text-indigo-200 hover:bg-indigo-500/20 h-8 text-xs"
+                                    className="border-light-secondary-container text-light-on-primary-soft hover:bg-light-secondary-container h-8 text-xs"
                                 >
                                     <Plus className="w-3.5 h-3.5 mr-1.5" />
                                     Adicionar Outra Página
@@ -756,9 +773,9 @@ export function ClientManager() {
                             </div>
 
                             {/* Página Principal */}
-                            <div className="rounded-md border border-slate-700/80 bg-slate-950/60 p-3.5 space-y-3">
+                            <div className="rounded-md border border-light-outline-variant/80 bg-light-surface-container-low p-3.5 space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-light-secondary-container text-light-primary border border-light-secondary-container">
                                         Página Principal
                                     </span>
                                     <Button
@@ -767,7 +784,7 @@ export function ClientManager() {
                                         variant="ghost"
                                         disabled={fetchingMetaNameFor === "principal" || !token.trim() || (!facebookId.trim() && !instagramId.trim())}
                                         onClick={() => handleFetchMetaName("principal", facebookId, instagramId, token)}
-                                        className="h-7 text-[11px] text-indigo-300 hover:text-white hover:bg-indigo-500/20"
+                                        className="h-7 text-[11px] text-light-primary hover:text-light-on-surface hover:bg-light-secondary-container"
                                         title="Consulta automaticamente o nome da página na API da Meta usando o ID e Token"
                                     >
                                         {fetchingMetaNameFor === "principal" ? (
@@ -780,7 +797,7 @@ export function ClientManager() {
 
                                 <div className="space-y-1.5">
                                     <label className="text-xs uppercase text-muted-foreground font-bold">
-                                        Nome da Página <span className="text-[10px] font-normal normal-case text-slate-400">(como aparece para o designer no Agendar)</span>
+                                        Nome da Página <span className="text-[10px] font-normal normal-case text-light-on-surface-variant">(como aparece para o designer no Agendar)</span>
                                     </label>
                                     <Input
                                         value={primaryAccountName}
@@ -821,9 +838,9 @@ export function ClientManager() {
 
                             {/* Páginas Adicionais */}
                             {extraSocialAccounts.map((acc, idx) => (
-                                <div key={acc.id} className="rounded-md border border-purple-500/30 bg-slate-950/60 p-3.5 space-y-3">
+                                <div key={acc.id} className="rounded-md border border-light-secondary-container bg-light-surface-container-low p-3.5 space-y-3">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-light-primary-soft text-light-primary border border-light-secondary-container">
                                             Página Adicional #{idx + 2}
                                         </span>
                                         <div className="flex items-center gap-1.5">
@@ -833,7 +850,7 @@ export function ClientManager() {
                                                 variant="ghost"
                                                 disabled={fetchingMetaNameFor === acc.id || !acc.token.trim() || (!acc.facebookId.trim() && !acc.instagramId.trim())}
                                                 onClick={() => handleFetchMetaName(acc.id, acc.facebookId, acc.instagramId, acc.token)}
-                                                className="h-7 text-[11px] text-purple-300 hover:text-white hover:bg-purple-500/20"
+                                                className="h-7 text-[11px] text-light-primary hover:text-white hover:bg-light-primary-soft"
                                                 title="Consulta automaticamente o nome da página na API da Meta usando o ID e Token"
                                             >
                                                 {fetchingMetaNameFor === acc.id ? (
@@ -847,7 +864,7 @@ export function ClientManager() {
                                                 size="sm"
                                                 variant="ghost"
                                                 onClick={() => handleRemoveExtraSocialAccount(acc.id)}
-                                                className="h-7 px-2 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                                className="h-7 px-2 text-light-error hover:text-light-error hover:bg-light-error-container/70"
                                                 title="Remover página adicional"
                                             >
                                                 <Trash className="w-3.5 h-3.5" />
@@ -857,7 +874,7 @@ export function ClientManager() {
 
                                     <div className="space-y-1.5">
                                         <label className="text-xs uppercase text-muted-foreground font-bold">
-                                            Nome da Página <span className="text-[10px] font-normal normal-case text-slate-400">(identificação visível no Agendar)</span>
+                                            Nome da Página <span className="text-[10px] font-normal normal-case text-light-on-surface-variant">(identificação visível no Agendar)</span>
                                         </label>
                                         <Input
                                             value={acc.nome}
@@ -903,7 +920,7 @@ export function ClientManager() {
                             <div className="flex items-center gap-2">
                                 <Button
                                     variant="outline"
-                                    className="flex-1 relative h-10 border-dashed border-indigo-500/30 hover:border-indigo-500/60"
+                                    className="flex-1 relative h-10 border-dashed border-light-secondary-container hover:border-light-primary"
                                     disabled={isUploading.stories}
                                     onClick={() => document.getElementById('upload-guide-stories')?.click()}
                                 >
@@ -917,7 +934,7 @@ export function ClientManager() {
                                     onChange={(e) => handleFileUpload(e, 'stories')}
                                 />
                                 {guideStories && (
-                                    <div className="w-10 h-10 rounded border border-indigo-500/20 overflow-hidden cursor-pointer" onClick={() => window.open(guideStories, '_blank')}>
+                                    <div className="w-10 h-10 rounded border border-light-secondary-container overflow-hidden cursor-pointer" onClick={() => window.open(guideStories, '_blank')}>
                                         <img src={guideStories} alt="Preview" className="w-full h-full object-cover" />
                                     </div>
                                 )}
@@ -928,7 +945,7 @@ export function ClientManager() {
                             <div className="flex items-center gap-2">
                                 <Button
                                     variant="outline"
-                                    className="flex-1 relative h-10 border-dashed border-indigo-500/30 hover:border-indigo-500/60"
+                                    className="flex-1 relative h-10 border-dashed border-light-secondary-container hover:border-light-primary"
                                     disabled={isUploading.feed}
                                     onClick={() => document.getElementById('upload-guide-feed')?.click()}
                                 >
@@ -942,7 +959,7 @@ export function ClientManager() {
                                     onChange={(e) => handleFileUpload(e, 'feed')}
                                 />
                                 {guideFeed && (
-                                    <div className="w-10 h-10 rounded border border-indigo-500/20 overflow-hidden cursor-pointer" onClick={() => window.open(guideFeed, '_blank')}>
+                                    <div className="w-10 h-10 rounded border border-light-secondary-container overflow-hidden cursor-pointer" onClick={() => window.open(guideFeed, '_blank')}>
                                         <img src={guideFeed} alt="Preview" className="w-full h-full object-cover" />
                                     </div>
                                 )}
@@ -955,7 +972,7 @@ export function ClientManager() {
                             <div className="flex items-center gap-2">
                                 <Button
                                     variant="outline"
-                                    className="flex-1 relative h-10 border-dashed border-indigo-500/30 hover:border-indigo-500/60"
+                                    className="flex-1 relative h-10 border-dashed border-light-secondary-container hover:border-light-primary"
                                     disabled={isUploading.storiesSegunda}
                                     onClick={() => document.getElementById('upload-guide-stories-segunda')?.click()}
                                 >
@@ -969,7 +986,7 @@ export function ClientManager() {
                                     onChange={(e) => handleFileUpload(e, 'storiesSegunda')}
                                 />
                                 {guideStoriesSegunda && (
-                                    <div className="w-10 h-10 rounded border border-indigo-500/20 overflow-hidden cursor-pointer" onClick={() => window.open(guideStoriesSegunda, '_blank')}>
+                                    <div className="w-10 h-10 rounded border border-light-secondary-container overflow-hidden cursor-pointer" onClick={() => window.open(guideStoriesSegunda, '_blank')}>
                                         <img src={guideStoriesSegunda} alt="Preview" className="w-full h-full object-cover" />
                                     </div>
                                 )}
@@ -980,7 +997,7 @@ export function ClientManager() {
                             <div className="flex items-center gap-2">
                                 <Button
                                     variant="outline"
-                                    className="flex-1 relative h-10 border-dashed border-indigo-500/30 hover:border-indigo-500/60"
+                                    className="flex-1 relative h-10 border-dashed border-light-secondary-container hover:border-light-primary"
                                     disabled={isUploading.storiesSabado}
                                     onClick={() => document.getElementById('upload-guide-stories-sabado')?.click()}
                                 >
@@ -994,13 +1011,13 @@ export function ClientManager() {
                                     onChange={(e) => handleFileUpload(e, 'storiesSabado')}
                                 />
                                 {guideStoriesSabado && (
-                                    <div className="w-10 h-10 rounded border border-indigo-500/20 overflow-hidden cursor-pointer" onClick={() => window.open(guideStoriesSabado, '_blank')}>
+                                    <div className="w-10 h-10 rounded border border-light-secondary-container overflow-hidden cursor-pointer" onClick={() => window.open(guideStoriesSabado, '_blank')}>
                                         <img src={guideStoriesSabado} alt="Preview" className="w-full h-full object-cover" />
                                     </div>
                                 )}
                             </div>
                         </div>
-                        <div className="space-y-3 col-span-2 bg-white/[0.02] border border-white/5 p-3 rounded-lg">
+                        <div className="space-y-3 col-span-2 bg-white/[0.02] border border-light-outline-variant p-3 rounded-lg">
                             <div className="flex items-center gap-2">
                                 <input
                                     type="checkbox"
@@ -1014,7 +1031,7 @@ export function ClientManager() {
                                 </label>
                             </div>
 
-                            <div className="flex items-center gap-2 pt-1 border-t border-white/5">
+                            <div className="flex items-center gap-2 pt-1 border-t border-light-outline-variant">
                                 <input
                                     type="checkbox"
                                     id="storiesQuartaSextaDomingo"
@@ -1022,9 +1039,9 @@ export function ClientManager() {
                                     onChange={(e) => setStoriesQuartaSextaDomingo(e.target.checked)}
                                     className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 bg-background"
                                 />
-                                <label htmlFor="storiesQuartaSextaDomingo" className="text-xs uppercase text-indigo-300 font-bold cursor-pointer flex items-center gap-1.5">
+                                <label htmlFor="storiesQuartaSextaDomingo" className="text-xs uppercase text-light-primary font-bold cursor-pointer flex items-center gap-1.5">
                                     <span>Stories (Quarta, Sexta e Domingo)</span>
-                                    <span className="text-[10px] lowercase font-normal text-gray-400">
+                                    <span className="text-[10px] lowercase font-normal text-light-on-surface-variant">
                                         ({storiesQuartaSextaDomingo ? "ativo para disparo" : "desativado"})
                                     </span>
                                 </label>
@@ -1042,12 +1059,12 @@ export function ClientManager() {
                     </div>
 
                                         {/* SEÇÃO INTEGRAÇÕES */}
-                    <div className="space-y-4 pt-6 border-t border-indigo-500/20">
+                    <div className="space-y-4 pt-6 border-t border-light-secondary-container">
                         <div>
-                            <h3 className="text-lg font-medium text-slate-100 flex items-center">
+                            <h3 className="text-lg font-medium text-light-on-surface flex items-center">
                                 Integrações (Estoque)
                             </h3>
-                            <p className="text-sm text-slate-400">Configure a conexão com sistemas externos de estoque.</p>
+                            <p className="text-sm text-light-on-surface-variant">Configure a conexão com sistemas externos de estoque.</p>
                         </div>
                         <div className="space-y-4">
                             <div>
@@ -1073,9 +1090,9 @@ export function ClientManager() {
                             </div>
 
                             {integracaoTipo === "AUTOCERTO" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-1">Configuração AutoCerto</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-1">Configuração AutoCerto</h4>
                                         <p className="text-xs text-muted-foreground">Você pode conectar via <strong>URL do XML</strong> ou via <strong>API (Usuário e Senha)</strong>.</p>
                                     </div>
                                     <div className="md:col-span-2">
@@ -1084,7 +1101,7 @@ export function ClientManager() {
                                             value={autocertoXmlUrl}
                                             onChange={(e) => setAutocertoXmlUrl(e.target.value)}
                                             placeholder="https://sistema.autocerto.com/xml/Anuncios?idcliente=...&cnpj=...&chave=..."
-                                            className="bg-slate-900 border-slate-700 text-white font-mono text-xs"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface font-mono text-xs"
                                         />
                                         <p className="text-[11px] text-muted-foreground mt-1">Se preenchido, o estoque será lido diretamente do XML da AutoCerto.</p>
                                     </div>
@@ -1094,7 +1111,7 @@ export function ClientManager() {
                                             value={autocertoUsername}
                                             onChange={(e) => setAutocertoUsername(e.target.value)}
                                             placeholder="Ex: apidmixdois@autocerto.com"
-                                            className="bg-slate-900 border-slate-700 text-white"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface"
                                         />
                                     </div>
                                     <div>
@@ -1104,16 +1121,16 @@ export function ClientManager() {
                                             value={autocertoPassword}
                                             onChange={(e) => setAutocertoPassword(e.target.value)}
                                             placeholder="Senha"
-                                            className="bg-slate-900 border-slate-700 text-white"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface"
                                         />
                                     </div>
                                 </div>
                             )}
 
                             {integracaoTipo === "REVENDA_MAIS" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-2">Credenciais Revenda Mais</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-2">Credenciais Revenda Mais</h4>
                                     </div>
                                     <div className="md:col-span-2">
                                         <label className="block text-sm font-medium mb-1">URL da API (XML)</label>
@@ -1121,16 +1138,16 @@ export function ClientManager() {
                                             value={revendaMaisUrl}
                                             onChange={(e) => setRevendaMaisUrl(e.target.value)}
                                             placeholder="URL que retorna o XML"
-                                            className="bg-slate-900 border-slate-700 text-white"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface"
                                         />
                                     </div>
                                 </div>
                             )}
 
                             {integracaoTipo === "NOCODB" && (
-                                <div className="space-y-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                <div className="space-y-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div>
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-1">Configuração NocoDB</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-1">Configuração NocoDB</h4>
                                         <p className="text-xs text-muted-foreground">
                                             Selecione a base do cliente e marque as tabelas que compõem o estoque (ex: estoque ativo e inativo).
                                         </p>
@@ -1141,13 +1158,13 @@ export function ClientManager() {
                                         <div className="flex items-center justify-between mb-1">
                                             <label className="block text-sm font-medium">Base / Projeto no NocoDB</label>
                                             {isLoadingNocoBases && (
-                                                <span className="text-[11px] text-indigo-400 flex items-center">
+                                                <span className="text-[11px] text-light-primary flex items-center">
                                                     <Loader2 className="w-3 h-3 animate-spin mr-1" /> Carregando bases...
                                                 </span>
                                             )}
                                         </div>
                                         <select
-                                            className="flex h-10 w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                            className="flex h-10 w-full rounded-md border border-light-outline-variant bg-light-surface px-3 py-2 text-sm text-light-on-surface focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                             value={boomCustomerKey}
                                             onChange={(e) => {
                                                 setBoomCustomerKey(e.target.value);
@@ -1173,14 +1190,14 @@ export function ClientManager() {
                                             <div className="flex items-center justify-between mb-2">
                                                 <label className="block text-sm font-medium">Tabelas de Estoque Selecionadas</label>
                                                 {isLoadingNocoTables && (
-                                                    <span className="text-[11px] text-indigo-400 flex items-center">
+                                                    <span className="text-[11px] text-light-primary flex items-center">
                                                         <Loader2 className="w-3 h-3 animate-spin mr-1" /> Carregando tabelas...
                                                     </span>
                                                 )}
                                             </div>
 
                                             {nocoTables.length > 0 ? (
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 bg-light-surface/60 p-3 rounded-lg border border-light-outline-variant">
                                                     {nocoTables.map((tbl) => {
                                                         const selectedList = revendaMaisUrl
                                                             ? revendaMaisUrl.split(",").map(s => s.trim().toLowerCase())
@@ -1193,8 +1210,8 @@ export function ClientManager() {
                                                                 className={cn(
                                                                     "flex items-center space-x-2.5 p-2 rounded-md border cursor-pointer transition-colors text-xs font-medium",
                                                                     isChecked
-                                                                        ? "bg-indigo-600/20 border-indigo-500/40 text-indigo-200"
-                                                                        : "bg-slate-900/40 border-slate-800 text-slate-300 hover:bg-slate-800/40"
+                                                                        ? "bg-indigo-600/20 border-light-secondary-container text-light-on-primary-soft"
+                                                                        : "bg-light-surface-container-low border-light-outline-variant text-light-on-surface hover:bg-light-surface-container/40"
                                                                 )}
                                                             >
                                                                 <input
@@ -1211,15 +1228,15 @@ export function ClientManager() {
                                                                         }
                                                                         setRevendaMaisUrl(current.join(","));
                                                                     }}
-                                                                    className="w-4 h-4 rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0"
+                                                                    className="w-4 h-4 rounded border-light-outline-variant bg-light-surface-container text-indigo-600 focus:ring-0"
                                                                 />
                                                                 <div className="flex-1 truncate">
                                                                     <span>{tbl.title}</span>
                                                                     {tbl.title.includes("inativo") && (
-                                                                        <span className="ml-2 text-[10px] text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">Inativo</span>
+                                                                        <span className="ml-2 text-[10px] text-on-warning-container bg-warning-container/70 px-1.5 py-0.5 rounded">Inativo</span>
                                                                     )}
                                                                     {tbl.title.endsWith("_estoque") && (
-                                                                        <span className="ml-2 text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">Ativo</span>
+                                                                        <span className="ml-2 text-[10px] text-on-success-container bg-success-container/60 px-1.5 py-0.5 rounded">Ativo</span>
                                                                     )}
                                                                 </div>
                                                             </label>
@@ -1228,16 +1245,16 @@ export function ClientManager() {
                                                 </div>
                                             ) : (
                                                 !isLoadingNocoTables && (
-                                                    <p className="text-xs text-slate-500 bg-slate-900/40 p-3 rounded border border-slate-800">
+                                                    <p className="text-xs text-light-on-surface-variant bg-light-surface-container-low p-3 rounded border border-light-outline-variant">
                                                         Nenhuma tabela personalizada encontrada nesta base.
                                                     </p>
                                                 )
                                             )}
 
                                             <div className="mt-2">
-                                                <span className="text-[11px] text-slate-400">
+                                                <span className="text-[11px] text-light-on-surface-variant">
                                                     Tabelas ativas na sincronização:{" "}
-                                                    <strong className="text-indigo-300 font-mono">
+                                                    <strong className="text-light-primary font-mono">
                                                         {revendaMaisUrl || "(Nenhuma selecionada)"}
                                                     </strong>
                                                 </span>
@@ -1247,10 +1264,10 @@ export function ClientManager() {
                                             <div className="mt-4 pt-4 border-t border-indigo-500/15">
                                                 <div className="flex items-center justify-between mb-1">
                                                     <label className="block text-sm font-medium">
-                                                        Filtro por Instância <span className="text-xs font-normal text-slate-400">(campo <code className="text-indigo-300">instancia</code> — opcional)</span>
+                                                        Filtro por Instância <span className="text-xs font-normal text-light-on-surface-variant">(campo <code className="text-light-primary">instancia</code> — opcional)</span>
                                                     </label>
                                                     {isLoadingNocoInstancias && (
-                                                        <span className="text-[11px] text-indigo-400 flex items-center">
+                                                        <span className="text-[11px] text-light-primary flex items-center">
                                                             <Loader2 className="w-3 h-3 animate-spin mr-1" /> Buscando instâncias...
                                                         </span>
                                                     )}
@@ -1263,7 +1280,7 @@ export function ClientManager() {
                                                         value={nocodbInstancia}
                                                         onChange={(e) => setNocodbInstancia(e.target.value)}
                                                         placeholder="Ex: Davi, PittaMotos, Styllo..."
-                                                        className="bg-slate-900 border-slate-700 text-white"
+                                                        className="bg-light-surface border-light-outline-variant text-light-on-surface"
                                                     />
                                                     {nocodbInstancia && (
                                                         <Button
@@ -1271,7 +1288,7 @@ export function ClientManager() {
                                                             variant="outline"
                                                             size="sm"
                                                             onClick={() => setNocodbInstancia("")}
-                                                            className="border-slate-700 text-slate-300 hover:text-white shrink-0"
+                                                            className="border-light-outline-variant text-light-on-surface hover:text-light-on-surface shrink-0"
                                                         >
                                                             Limpar
                                                         </Button>
@@ -1280,7 +1297,7 @@ export function ClientManager() {
 
                                                 {nocoInstancias.length > 0 && (
                                                     <div className="mt-2.5">
-                                                        <span className="text-[11px] text-slate-400 block mb-1.5">
+                                                        <span className="text-[11px] text-light-on-surface-variant block mb-1.5">
                                                             Instâncias encontradas na tabela (clique para selecionar):
                                                         </span>
                                                         <div className="flex flex-wrap gap-1.5">
@@ -1295,7 +1312,7 @@ export function ClientManager() {
                                                                             "px-2.5 py-1 rounded-md text-xs font-medium border transition-colors",
                                                                             isSelected
                                                                                 ? "bg-indigo-600/30 border-indigo-400 text-indigo-100"
-                                                                                : "bg-slate-900/70 border-slate-700 text-slate-300 hover:border-indigo-500/50 hover:text-white"
+                                                                                : "bg-light-surface/70 border-light-outline-variant text-light-on-surface hover:border-light-primary hover:text-white"
                                                                         )}
                                                                     >
                                                                         {inst}
@@ -1312,9 +1329,9 @@ export function ClientManager() {
                             )}
 
                             {integracaoTipo === "AUTOCONF" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-2">Configuração AutoConf</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-2">Configuração AutoConf</h4>
                                     </div>
                                     <div className="md:col-span-2">
                                         <label className="block text-sm font-medium mb-1">URL do XML</label>
@@ -1322,7 +1339,7 @@ export function ClientManager() {
                                             value={revendaMaisUrl}
                                             onChange={(e) => setRevendaMaisUrl(e.target.value)}
                                             placeholder="Link/URL do feed XML do AutoConf"
-                                            className="bg-slate-900 border-slate-700 text-white"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface"
                                         />
                                         <p className="text-xs text-muted-foreground mt-1">Cole aqui o link do XML gerado pelo AutoConf.</p>
                                     </div>
@@ -1330,9 +1347,9 @@ export function ClientManager() {
                             )}
 
                             {integracaoTipo === "ACCENTO" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-2">Configuração Accento ERP</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-2">Configuração Accento ERP</h4>
                                     </div>
                                     <div className="md:col-span-2">
                                         <label className="block text-sm font-medium mb-1">URL do Catálogo Público (GET)</label>
@@ -1340,7 +1357,7 @@ export function ClientManager() {
                                             value={revendaMaisUrl}
                                             onChange={(e) => setRevendaMaisUrl(e.target.value)}
                                             placeholder="https://cliente.accentoerp.tech/api/public/catalog/...?type=vehicles"
-                                            className="bg-slate-900 border-slate-700 text-white font-mono text-xs"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface font-mono text-xs"
                                         />
                                         <p className="text-xs text-muted-foreground mt-1">URL pública da API do Accento ERP que retorna os veículos em JSON.</p>
                                     </div>
@@ -1348,9 +1365,9 @@ export function ClientManager() {
                             )}
 
                             {integracaoTipo === "OLX" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-black/20 p-4 rounded-md border border-white/10 mt-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-primary mb-1">Configuração OLX (via n8n + Cache Diário)</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-1">Configuração OLX (via n8n + Cache Diário)</h4>
                                         <p className="text-xs text-muted-foreground">
                                             O estoque é atualizado automaticamente todos os dias às 05:00 e fica salvo para leitura instantânea.
                                         </p>
@@ -1361,16 +1378,16 @@ export function ClientManager() {
                                             value={olxAuth}
                                             onChange={(e) => setOlxAuth(e.target.value)}
                                             placeholder="Cole aqui o token/auth da loja na OLX"
-                                            className="bg-black/40 border-white/20 text-white font-mono text-xs"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface font-mono text-xs"
                                         />
                                     </div>
                                 </div>
                             )}
 
                             {integracaoTipo === "XML_PROSPERITA" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-2">Configuração XML Estoque (Prosperità / Fecho)</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-2">Configuração XML Estoque (Prosperità / Fecho)</h4>
                                     </div>
                                     <div className="md:col-span-2">
                                         <label className="block text-sm font-medium mb-1">URL do XML de Estoque (GET)</label>
@@ -1378,7 +1395,7 @@ export function ClientManager() {
                                             value={revendaMaisUrl}
                                             onChange={(e) => setRevendaMaisUrl(e.target.value)}
                                             placeholder="https://prosperitacollection.com.br/estoque.xml"
-                                            className="bg-slate-900 border-slate-700 text-white font-mono text-xs"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface font-mono text-xs"
                                         />
                                         <p className="text-xs text-muted-foreground mt-1">URL pública do feed XML no padrão &lt;estoque&gt;&lt;veiculo&gt;.</p>
                                     </div>
@@ -1386,9 +1403,9 @@ export function ClientManager() {
                             )}
 
                             {integracaoTipo === "WEBMOTORS" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-1">Configuração WebMotors (via n8n)</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-1">Configuração WebMotors (via n8n)</h4>
                                         <p className="text-xs text-muted-foreground">
                                             Integração com raspador/API do WebMotors via fluxo n8n com suporte a paginação automática.
                                         </p>
@@ -1399,10 +1416,10 @@ export function ClientManager() {
                                             value={revendaMaisUrl}
                                             onChange={(e) => setRevendaMaisUrl(e.target.value)}
                                             placeholder="https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-webmotors"
-                                            className="bg-slate-900 border-slate-700 text-white font-mono text-xs"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface font-mono text-xs"
                                         />
                                         <p className="text-[11px] text-muted-foreground mt-1">
-                                            Se deixar em branco, usará o webhook padrão configurado: <code className="text-indigo-400">.../webhook/estoque-api-webmotors</code>.
+                                            Se deixar em branco, usará o webhook padrão configurado: <code className="text-light-primary">.../webhook/estoque-api-webmotors</code>.
                                         </p>
                                     </div>
                                     <div className="md:col-span-2">
@@ -1411,7 +1428,7 @@ export function ClientManager() {
                                             value={boomUrl}
                                             onChange={(e) => setBoomUrl(e.target.value)}
                                             placeholder="Ex: https://www.webmotors.com.br/motos/sp?idrevendedor=..."
-                                            className="bg-slate-900 border-slate-700 text-white font-mono text-xs"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface font-mono text-xs"
                                         />
                                         <p className="text-[11px] text-muted-foreground mt-1">
                                             Link direto da loja na WebMotors passado no corpo da requisição ao n8n.
@@ -1421,9 +1438,9 @@ export function ClientManager() {
                             )}
 
                             {integracaoTipo === "LOJA_CONECTADA" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-2">Credenciais Loja Conectada</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-2">Credenciais Loja Conectada</h4>
                                     </div>
                                     <div className="md:col-span-2">
                                         <label className="block text-sm font-medium mb-1">Token de Autorização</label>
@@ -1431,16 +1448,16 @@ export function ClientManager() {
                                             value={lojaConectadaToken}
                                             onChange={(e) => setLojaConectadaToken(e.target.value)}
                                             placeholder="Token da Loja Conectada"
-                                            className="bg-slate-900 border-slate-700 text-white"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface"
                                         />
                                     </div>
                                 </div>
                             )}
 
                             {integracaoTipo === "BOOM" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10 mt-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant mt-4">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-2">Credenciais Boom Sistemas</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-2">Credenciais Boom Sistemas</h4>
                                     </div>
                                     <div className="md:col-span-2">
                                         <label className="block text-sm font-medium mb-1">URL da API</label>
@@ -1448,7 +1465,7 @@ export function ClientManager() {
                                             value={boomUrl}
                                             onChange={(e) => setBoomUrl(e.target.value)}
                                             placeholder="Ex: https://boomsistemas.com.br/api/integration-api/xml/MotosPrime-..."
-                                            className="bg-slate-900 border-slate-700 text-white"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface"
                                         />
                                     </div>
                                     <div>
@@ -1457,7 +1474,7 @@ export function ClientManager() {
                                             value={boomCustomerKey}
                                             onChange={(e) => setBoomCustomerKey(e.target.value)}
                                             placeholder="Ex: MotosPrime-0WxGYEtQCDS4Iji"
-                                            className="bg-slate-900 border-slate-700 text-white"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface"
                                         />
                                     </div>
                                     <div>
@@ -1466,16 +1483,16 @@ export function ClientManager() {
                                             value={boomToken}
                                             onChange={(e) => setBoomToken(e.target.value)}
                                             placeholder="Ex: eyJhbG..."
-                                            className="bg-slate-900 border-slate-700 text-white"
+                                            className="bg-light-surface border-light-outline-variant text-light-on-surface"
                                             type="password"
                                         />
                                     </div>
                                 </div>
                             )}
                             {integracaoTipo === "BNDV" && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-indigo-500/5 p-4 rounded-md border border-indigo-500/10">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-light-surface-container-low p-4 rounded-md border border-light-outline-variant">
                                     <div className="md:col-span-2">
-                                        <h4 className="font-semibold text-sm text-indigo-300 mb-2">Credenciais BNDV</h4>
+                                        <h4 className="font-semibold text-sm text-light-primary mb-2">Credenciais BNDV</h4>
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium mb-1">Customer Key</label>
@@ -1507,14 +1524,25 @@ export function ClientManager() {
                         </div>
                     </div>
 
-                    <div className="flex justify-end pt-4 space-x-3">
-                        <Button variant="ghost" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
-                        <Button onClick={handleSave} className="!bg-green-400 hover:!bg-green-500 !text-slate-950 font-bold">
-                            <Save className="w-4 h-4 mr-2" /> Salvar Cliente
-                        </Button>
+                    <div className="flex justify-end pt-4 border-t border-light-outline-variant gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setIsModalOpen(false)}
+                            className="px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleSave}
+                            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm transition-colors"
+                        >
+                            <Save className="w-4 h-4" />
+                            <span>Salvar Cliente</span>
+                        </button>
                     </div>
                 </div>
             </Modal>
-        </>
+        </section>
     );
 }

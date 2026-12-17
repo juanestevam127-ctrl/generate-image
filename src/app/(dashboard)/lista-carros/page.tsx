@@ -2,14 +2,12 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useStore } from "@/lib/store-context";
+import { hasPermission } from "@/lib/permissions";
 import {
     ControleRelatorioMelinaItem,
     getRelatoriosMelinaAction,
     getUazapiTokenAction,
     saveUazapiTokenAction,
-    getAllowedUsersListaCarrosAction,
-    saveAllowedUsersListaCarrosAction,
-    getAllSystemUsersAction,
     dispararRelatorioMelinaItemAction,
     dispararLoteRelatoriosMelinaAction,
     deleteRelatorioMelinaItemAction
@@ -38,30 +36,22 @@ import {
     Users,
     Check,
     AlertCircle,
-    ExternalLink
+    ExternalLink,
+    Star
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function ListaCarrosPage() {
-    const { user } = useStore();
+    const { user, clients } = useStore();
     const isMaster = user?.role === "master";
+    const canAccess = hasPermission(user, "relatorio_lista_carros");
 
     // Dados principais
     const [items, setItems] = useState<ControleRelatorioMelinaItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
-    // Permissões de Acesso (para usuários não master)
-    const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
-    const [hasAccess, setHasAccess] = useState<boolean | null>(null);
-
-    // Gerenciador de Usuários Permitidos (Apenas Master)
-    const [isUsersModalOpen, setIsUsersModalOpen] = useState(false);
-    const [allUsers, setAllUsers] = useState<{ email: string; name: string | null; role: string }[]>([]);
-    const [selectedAllowedEmails, setSelectedAllowedEmails] = useState<string[]>([]);
-    const [isSavingUsers, setIsSavingUsers] = useState(false);
-
-    // Modal de Configuração do Token (Apenas Master)
+    // Modal de Configuração do Token (Apenas Admin Master)
     const [isTokenModalOpen, setIsTokenModalOpen] = useState(false);
     const [uazapiToken, setUazapiToken] = useState("");
     const [isSavingToken, setIsSavingToken] = useState(false);
@@ -85,18 +75,10 @@ export default function ListaCarrosPage() {
         else setLoading(true);
 
         try {
-            const [relRes, tokRes, allowedRes] = await Promise.all([
+            const [relRes, tokRes] = await Promise.all([
                 getRelatoriosMelinaAction(),
-                isMaster ? getUazapiTokenAction() : Promise.resolve({ success: true, token: "" }),
-                getAllowedUsersListaCarrosAction()
+                isMaster ? getUazapiTokenAction() : Promise.resolve({ success: true, token: "" })
             ]);
-
-            const allowedList = allowedRes.success && allowedRes.data ? allowedRes.data : [];
-            setAllowedUsers(allowedList);
-
-            const userEmail = (user?.email || "").toLowerCase();
-            const canView = isMaster || allowedList.includes(userEmail);
-            setHasAccess(canView);
 
             if (relRes.success && relRes.data) {
                 setItems(relRes.data);
@@ -123,43 +105,14 @@ export default function ListaCarrosPage() {
     };
 
     useEffect(() => {
-        loadData();
-    }, [user?.email, isMaster]);
-
-    // Abrir modal de gerenciar usuários permitidos
-    const handleOpenUsersModal = async () => {
-        setIsUsersModalOpen(true);
-        try {
-            const res = await getAllSystemUsersAction();
-            if (res.success && res.data) {
-                setAllUsers(res.data);
-            }
-            setSelectedAllowedEmails([...allowedUsers]);
-        } catch (e) {
-            console.error(e);
+        if (canAccess) {
+            loadData();
+        } else {
+            setLoading(false);
         }
-    };
+    }, [user?.email, isMaster, canAccess]);
 
-    // Salvar usuários permitidos
-    const handleSaveAllowedUsers = async () => {
-        setIsSavingUsers(true);
-        try {
-            const res = await saveAllowedUsersListaCarrosAction(selectedAllowedEmails);
-            if (res.success) {
-                setAllowedUsers(selectedAllowedEmails);
-                setIsUsersModalOpen(false);
-                alert("Permissões de usuários salvas com sucesso!");
-            } else {
-                alert("Erro ao salvar permissões: " + res.error);
-            }
-        } catch (e: any) {
-            alert("Erro: " + e.message);
-        } finally {
-            setIsSavingUsers(false);
-        }
-    };
-
-    // Salvar Token (Admin)
+    // Salvar Token (Apenas Admin Master)
     const handleSaveToken = async () => {
         if (!uazapiToken.trim()) return alert("Preencha o token da UAZAPI.");
         setIsSavingToken(true);
@@ -211,11 +164,128 @@ export default function ListaCarrosPage() {
         return keys;
     }, [datesMap]);
 
+    // Clientes ativos com grupo UAZAPI (WhatsApp) configurado — base oficial da métrica
+    const configuredActiveClients = useMemo(() => {
+        return clients
+            .filter(
+                (c) =>
+                    c.clienteAtivo !== false &&
+                    Boolean(c.numeroGrupoWhatsapp && c.numeroGrupoWhatsapp.trim() !== "")
+            )
+            .sort((a, b) => a.name.localeCompare(b.name));
+    }, [clients]);
+
     // Registros do dia selecionado
     const dayItems = useMemo(() => {
         if (!selectedDate) return [];
         return items.filter((item) => item.created_at?.startsWith(selectedDate));
     }, [items, selectedDate]);
+
+    // Métricas reais do dia cruzando Clientes Ativos UAZAPI x Disparos (1 Relatório + 1 Melina = 2 msgs/cliente)
+    const dayStats = useMemo(() => {
+        const normalizeName = (s?: string | null) =>
+            String(s || "")
+                .trim()
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "");
+        const normalizeGroup = (s?: string | null) => String(s || "").trim().toLowerCase();
+
+        // Agrupa registros do dia por grupo e por nome normalizado
+        const byGroup = new Map<string, ControleRelatorioMelinaItem[]>();
+        const byName = new Map<string, ControleRelatorioMelinaItem[]>();
+
+        dayItems.forEach((item) => {
+            const gKey = normalizeGroup(item.telefone_grupo);
+            const nKey = normalizeName(item.cliente_enviado);
+            if (gKey) {
+                const list = byGroup.get(gKey) || [];
+                list.push(item);
+                byGroup.set(gKey, list);
+            }
+            if (nKey) {
+                const list = byName.get(nKey) || [];
+                list.push(item);
+                byName.set(nKey, list);
+            }
+        });
+
+        let clientesSucesso = 0;
+        let clientesFalha = 0;
+        let clientesPendentesFila = 0;
+        let clientesNaoDisparados = 0;
+        let relatoriosEnviados = 0;
+        let melinaEnviadas = 0;
+        const missingClients: typeof configuredActiveClients = [];
+
+        configuredActiveClients.forEach((client) => {
+            const gKey = normalizeGroup(client.numeroGrupoWhatsapp);
+            const nKey = normalizeName(client.name);
+            const matchedRows = byGroup.get(gKey) || byName.get(nKey) || [];
+
+            if (matchedRows.length === 0) {
+                clientesNaoDisparados++;
+                missingClients.push(client);
+                return;
+            }
+
+            const relOk = matchedRows.some((r) => r["mensagem_relatório_enviada"] === true);
+            const melOk = matchedRows.some((r) => r.mensagem_melina_enviada === true);
+            const relFail = !relOk && matchedRows.some((r) => r["mensagem_relatório_enviada"] === false);
+            const melFail = !melOk && matchedRows.some((r) => r.mensagem_melina_enviada === false);
+
+            if (relOk) relatoriosEnviados++;
+            if (melOk) melinaEnviadas++;
+
+            if (relOk && melOk) {
+                clientesSucesso++;
+            } else if (relFail || melFail) {
+                clientesFalha++;
+            } else {
+                clientesPendentesFila++;
+            }
+        });
+
+        // Contagens de registros na tabela do dia (para ações em lote / tabs)
+        let registrosSucesso = 0;
+        let registrosFalha = 0;
+        let registrosPendente = 0;
+        dayItems.forEach((i) => {
+            const relOk = i["mensagem_relatório_enviada"];
+            const melOk = i.mensagem_melina_enviada;
+            if (relOk === true && melOk === true) registrosSucesso++;
+            else if (relOk === false || melOk === false) registrosFalha++;
+            else registrosPendente++;
+        });
+
+        const totalClientes = configuredActiveClients.length;
+        const clientesPendentesTotal = clientesPendentesFila + clientesNaoDisparados;
+        const msgsPrevistas = totalClientes * 2;
+        const msgsEnviadas = relatoriosEnviados + melinaEnviadas;
+        const msgsRestantes = Math.max(0, msgsPrevistas - msgsEnviadas);
+        const percentualClientes = totalClientes > 0 ? Math.round((clientesSucesso / totalClientes) * 100) : 0;
+        const percentualMsgs = msgsPrevistas > 0 ? Math.round((msgsEnviadas / msgsPrevistas) * 100) : 0;
+
+        return {
+            total: totalClientes,
+            sucessos: clientesSucesso,
+            falhas: clientesFalha,
+            pendentes: clientesPendentesTotal,
+            pendentesFila: clientesPendentesFila,
+            naoDisparados: clientesNaoDisparados,
+            missingClients,
+            msgsPrevistas,
+            msgsEnviadas,
+            msgsRestantes,
+            relatoriosEnviados,
+            melinaEnviadas,
+            percentualClientes,
+            percentualMsgs,
+            registrosSucesso,
+            registrosFalha,
+            registrosPendente,
+        };
+    }, [configuredActiveClients, dayItems]);
 
     // Filtragem por busca e status
     const filteredItems = useMemo(() => {
@@ -240,23 +310,19 @@ export default function ListaCarrosPage() {
         });
     }, [dayItems, searchTerm, statusFilter]);
 
-    // Métricas do dia selecionado
-    const dayStats = useMemo(() => {
-        let total = dayItems.length;
-        let sucessos = 0;
-        let falhas = 0;
-        let pendentes = 0;
-
-        dayItems.forEach((i) => {
-            const relOk = i["mensagem_relatório_enviada"];
-            const melOk = i.mensagem_melina_enviada;
-            if (relOk === true && melOk === true) sucessos++;
-            else if (relOk === false || melOk === false) falhas++;
-            else pendentes++;
+    // Clientes ativos com UAZAPI ainda não disparados nesse dia (exibidos na aba Pendentes)
+    const filteredMissingClients = useMemo(() => {
+        if (statusFilter !== "pendente") return [];
+        const q = searchTerm.trim().toLowerCase();
+        return dayStats.missingClients.filter((c) => {
+            if (!q) return true;
+            return (
+                c.name.toLowerCase().includes(q) ||
+                (c.numeroGrupoWhatsapp || "").toLowerCase().includes(q) ||
+                (c.nomeGrupoWhatsapp || "").toLowerCase().includes(q)
+            );
         });
-
-        return { total, sucessos, falhas, pendentes };
-    }, [dayItems]);
+    }, [dayStats.missingClients, statusFilter, searchTerm]);
 
     // Disparar individual
     const handleDispararItem = async (id: number) => {
@@ -339,479 +405,566 @@ export default function ListaCarrosPage() {
         }
     };
 
-    // Verificação de permissão de acesso
-    if (loading && hasAccess === null) {
+    if (!canAccess) {
         return (
             <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
-                <Loader2 className="w-8 h-8 animate-spin text-indigo-500 mb-2" />
-                <p className="text-sm text-slate-400">Verificando permissões de acesso...</p>
-            </div>
-        );
-    }
-
-    if (hasAccess === false) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
-                <ShieldAlert className="w-16 h-16 text-amber-500 mb-4 animate-bounce" />
-                <h1 className="text-2xl font-bold text-white mb-2">Acesso Não Autorizado</h1>
-                <p className="text-slate-400 max-w-md text-sm">
-                    Você não possui permissão para visualizar a Lista de Carros. Solicite acesso ao administrador.
+                <ShieldAlert className="w-16 h-16 text-warning mb-4" />
+                <h1 className="font-headline text-headline-lg text-light-on-surface mb-2">Acesso Não Autorizado</h1>
+                <p className="text-light-on-surface-variant max-w-md text-body-md">
+                    Você não possui permissão para visualizar o Relatório - Lista de Carros. Solicite acesso nas Configurações Gerais ao administrador.
                 </p>
             </div>
         );
     }
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-in fade-in duration-300">
-            {/* Header Moderno e Clean */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/90 border border-slate-800 p-6 rounded-2xl shadow-xl backdrop-blur-xl">
-                <div>
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
-                            <MessageSquare className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h1 className="text-2xl font-bold text-white tracking-tight">Lista de Carros</h1>
-                            <p className="text-xs text-slate-400 mt-0.5">
-                                Conferência e disparos automatizados de veículos nos grupos de WhatsApp dos clientes.
-                            </p>
-                        </div>
+        <div className="flex flex-col gap-gutter-lg pb-12 animate-in fade-in duration-300">
+            {/* Page Header */}
+            <header className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+                <div className="flex items-center gap-gutter-md">
+                    <div className="w-11 h-11 rounded-md bg-light-primary-soft text-light-primary flex items-center justify-center shrink-0">
+                        <MessageSquare className="w-5 h-5" />
+                    </div>
+                    <div className="flex flex-col gap-gutter-xs">
+                        <h1 className="font-headline text-headline-lg text-light-on-surface">Relatório - Lista de Carros</h1>
+                        <p className="font-body text-body-md text-light-on-surface-variant text-pretty">
+                            Conferência e disparos automatizados de veículos nos grupos de WhatsApp dos clientes (1 relatório + 1 mensagem Melina por cliente).
+                        </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                    {/* Botões restritos ao Admin Master */}
+                <div className="flex flex-wrap items-center gap-gutter-sm">
                     {isMaster && (
-                        <>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={handleOpenUsersModal}
-                                className="border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-700 h-9 text-xs"
-                            >
-                                <Users className="w-3.5 h-3.5 mr-1.5 text-indigo-400" />
-                                Liberar Acesso ({allowedUsers.length})
-                            </Button>
-
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setIsTokenModalOpen(true)}
-                                className="border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-700 h-9 text-xs"
-                            >
-                                <Key className="w-3.5 h-3.5 mr-1.5 text-indigo-400" />
-                                Configurar Token UAZAPI
-                            </Button>
-                        </>
+                        <button
+                            type="button"
+                            onClick={() => setIsTokenModalOpen(true)}
+                            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg bg-light-surface text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change"
+                        >
+                            <Key className="w-4 h-4 text-light-primary" />
+                            <span>Configurar Token UAZAPI</span>
+                        </button>
                     )}
 
-                    <Button
-                        variant="outline"
-                        size="sm"
+                    <button
+                        type="button"
                         onClick={() => loadData(true)}
                         disabled={refreshing}
-                        className="border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 h-9 text-xs"
+                        className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:opacity-60"
                     >
                         {refreshing ? (
-                            <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin text-indigo-400" />
+                            <Loader2 className="w-4 h-4 animate-spin" />
                         ) : (
-                            <RefreshCw className="w-3.5 h-3.5 mr-1.5 text-indigo-400" />
+                            <RefreshCw className="w-4 h-4" />
                         )}
-                        Atualizar
-                    </Button>
+                        <span>Atualizar</span>
+                    </button>
                 </div>
-            </div>
+            </header>
 
-            {/* SELETOR DE DIAS / TIMELINE MODERNA */}
-            <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <CalendarIcon className="w-4 h-4 text-indigo-400" />
-                        <span className="text-sm font-semibold text-slate-200">Histórico de Disparos por Data</span>
+            {/* Top KPI Bar (4 columns) — Baseado em Clientes Ativos com Grupo UAZAPI + 2 msgs/cliente */}
+            <section aria-label="Resumo do dia" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+                <article className="h-full bg-light-surface border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <header className="flex items-center justify-between gap-gutter-sm">
+                        <h2 className="font-label text-label-sm text-light-on-surface-variant">Total de Clientes (UAZAPI)</h2>
+                        <Users className="w-4 h-4 text-light-primary" />
+                    </header>
+                    <div className="flex items-baseline justify-between gap-2">
+                        <p className="font-display text-display-lg text-light-on-surface tabular-nums">{dayStats.total}</p>
+                        <span className="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-light-primary-soft text-light-on-primary-soft tabular-nums">
+                            {dayStats.msgsPrevistas} msgs
+                        </span>
+                    </div>
+                    <p className="text-[11px] text-light-on-surface-variant">
+                        Ativos com grupo configurado (2 msgs/cliente)
+                    </p>
+                </article>
+
+                <article className="h-full bg-light-surface border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <header className="flex items-center justify-between gap-gutter-sm">
+                        <h2 className="font-label text-label-sm text-light-on-surface-variant">Disparados com Sucesso</h2>
+                        <CheckCircle2 className="w-4 h-4 text-success" />
+                    </header>
+                    <div className="flex items-baseline justify-between gap-2">
+                        <p className="font-display text-display-lg text-success tabular-nums">
+                            {dayStats.sucessos}
+                            <span className="text-base font-label text-light-on-surface-variant font-normal">/{dayStats.total}</span>
+                        </p>
+                        <span className="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-success-container text-on-success-container tabular-nums">
+                            {dayStats.percentualClientes}%
+                        </span>
+                    </div>
+                    <div className="space-y-1">
+                        <div className="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">
+                            <div
+                                className="h-full bg-success rounded-full transition-all duration-300"
+                                style={{ width: `${Math.min(100, dayStats.percentualMsgs)}%` }}
+                            />
+                        </div>
+                        <p className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+                            {dayStats.msgsEnviadas}/{dayStats.msgsPrevistas} msgs (Rel: {dayStats.relatoriosEnviados} · Mel: {dayStats.melinaEnviadas})
+                        </p>
+                    </div>
+                </article>
+
+                <article className="h-full bg-light-surface border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <header className="flex items-center justify-between gap-gutter-sm">
+                        <h2 className="font-label text-label-sm text-light-on-surface-variant">Pendentes</h2>
+                        <Clock className="w-4 h-4 text-warning" />
+                    </header>
+                    <div className="flex items-baseline justify-between gap-2">
+                        <p className="font-display text-display-lg text-warning tabular-nums">{dayStats.pendentes}</p>
+                        {dayStats.msgsRestantes > 0 && (
+                            <span className="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container tabular-nums">
+                                -{dayStats.msgsRestantes} msgs
+                            </span>
+                        )}
+                    </div>
+                    <p className="text-[11px] text-light-on-surface-variant">
+                        {dayStats.pendentes === 0
+                            ? "Todos os clientes ativos disparados"
+                            : `${dayStats.naoDisparados} não iniciado(s) · ${dayStats.pendentesFila} na fila`}
+                    </p>
+                </article>
+
+                <article className="h-full bg-light-surface border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <header className="flex items-center justify-between gap-gutter-sm">
+                        <h2 className="font-label text-label-sm text-light-on-surface-variant">Falhas / Erros</h2>
+                        <XCircle className="w-4 h-4 text-light-error" />
+                    </header>
+                    <p className="font-display text-display-lg text-light-error tabular-nums">{dayStats.falhas}</p>
+                    <p className="text-[11px] text-light-on-surface-variant">
+                        {dayStats.falhas > 0 ? "Requer conferência ou reenvio" : "Nenhuma falha registrada no dia"}
+                    </p>
+                </article>
+            </section>
+
+            {/* Main Split: Table (Left 8 cols) + Date History Rail (Right 4 cols) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+                {/* Left: Filters + Table */}
+                <section aria-label="Lista de disparos" className="lg:col-span-8 flex flex-col gap-gutter-md">
+                    {/* Filter & Search Bar */}
+                    <div className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+                        <div className="relative flex-1 min-w-[220px]">
+                            <Search className="w-4 h-4 text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                type="search"
+                                placeholder="Buscar por cliente, grupo ou mensagem..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="w-full pl-10 pr-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
+                            />
+                        </div>
+
+                        <div role="tablist" aria-label="Filtrar por status" className="flex flex-wrap items-center gap-gutter-xs bg-light-surface-container-low p-gutter-xs rounded-full border border-light-outline-variant">
+                            <button
+                                type="button"
+                                onClick={() => setStatusFilter("todos")}
+                                className={cn(
+                                    "px-gutter-md py-gutter-xs rounded-full font-label text-label-sm transition-colors duration-state-change",
+                                    statusFilter === "todos"
+                                        ? "bg-light-primary text-light-on-primary"
+                                        : "text-light-on-surface-variant hover:text-light-on-surface"
+                                )}
+                            >
+                                Todos ({dayItems.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setStatusFilter("sucesso")}
+                                className={cn(
+                                    "px-gutter-md py-gutter-xs rounded-full font-label text-label-sm transition-colors duration-state-change",
+                                    statusFilter === "sucesso"
+                                        ? "bg-light-primary text-light-on-primary"
+                                        : "text-light-on-surface-variant hover:text-light-on-surface"
+                                )}
+                            >
+                                Sucesso ({dayStats.registrosSucesso})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setStatusFilter("falha")}
+                                className={cn(
+                                    "px-gutter-md py-gutter-xs rounded-full font-label text-label-sm transition-colors duration-state-change",
+                                    statusFilter === "falha"
+                                        ? "bg-light-primary text-light-on-primary"
+                                        : "text-light-on-surface-variant hover:text-light-on-surface"
+                                )}
+                            >
+                                Falhas ({dayStats.registrosFalha})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setStatusFilter("pendente")}
+                                className={cn(
+                                    "px-gutter-md py-gutter-xs rounded-full font-label text-label-sm transition-colors duration-state-change",
+                                    statusFilter === "pendente"
+                                        ? "bg-light-primary text-light-on-primary"
+                                        : "text-light-on-surface-variant hover:text-light-on-surface"
+                                )}
+                            >
+                                Pendentes ({dayStats.registrosPendente + dayStats.naoDisparados})
+                            </button>
+                        </div>
+
+                        {dayStats.registrosFalha + dayStats.registrosPendente > 0 && (
+                            <button
+                                type="button"
+                                onClick={handleDispararPendentesDoDia}
+                                disabled={isSendingBatch}
+                                className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-lg bg-success text-white hover:bg-emerald-700 font-label text-label-sm transition-colors duration-state-change disabled:opacity-60"
+                            >
+                                {isSendingBatch ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                    <Send className="w-4 h-4" />
+                                )}
+                                <span>Reenviar Pendentes/Falhas ({dayStats.registrosFalha + dayStats.registrosPendente})</span>
+                            </button>
+                        )}
                     </div>
 
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-400">Selecionar data:</span>
+                    {/* Data Table */}
+                    <div className="bg-light-surface border border-light-outline-variant rounded-md overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse">
+                                <thead className="bg-light-surface-container border-b border-light-outline-variant">
+                                    <tr>
+                                        <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">Cliente &amp; Grupo</th>
+                                        <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">Relatório</th>
+                                        <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">Melina</th>
+                                        <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">Horários</th>
+                                        <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm text-right">Ação</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-light-outline-variant">
+                                    {loading ? (
+                                        <tr>
+                                            <td colSpan={5} className="py-12 text-center text-light-on-surface-variant">
+                                                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-light-primary" />
+                                                Carregando registros...
+                                            </td>
+                                        </tr>
+                                    ) : filteredItems.length > 0 || filteredMissingClients.length > 0 ? (
+                                        <>
+                                            {filteredItems.map((item) => {
+                                                const relOk = item["mensagem_relatório_enviada"];
+                                                const melOk = item.mensagem_melina_enviada;
+                                                const isTotalmenteEnviado = relOk === true && melOk === true;
+                                                const isSending = sendingId === item.id;
+                                                const isDeleting = deletingId === item.id;
+
+                                                return (
+                                                    <tr key={item.id} className="hover:bg-light-primary-soft transition-colors duration-state-change">
+                                                        {/* Cliente & Grupo */}
+                                                        <td className="px-gutter-md py-gutter-md">
+                                                            <div className="flex flex-col gap-gutter-xs">
+                                                                <div className="flex items-center gap-gutter-sm">
+                                                                    <span className="font-label text-label-lg text-light-on-surface">
+                                                                        {item.cliente_enviado || "Sem Nome"}
+                                                                    </span>
+                                                                    <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                                                                        ID #{item.id}
+                                                                    </span>
+                                                                </div>
+                                                                <span
+                                                                    className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums truncate max-w-[260px]"
+                                                                    title={item.telefone_grupo || ""}
+                                                                >
+                                                                    {item.telefone_grupo || "—"}
+                                                                </span>
+                                                            </div>
+                                                        </td>
+
+                                                        {/* Status Relatório */}
+                                                        <td className="px-gutter-md py-gutter-md whitespace-nowrap">
+                                                            {relOk === true ? (
+                                                                <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                                                                    <CheckCircle2 className="w-3.5 h-3.5" /> Enviado
+                                                                </span>
+                                                            ) : relOk === false ? (
+                                                                <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm">
+                                                                    <XCircle className="w-3.5 h-3.5" /> Falha
+                                                                </span>
+                                                            ) : (
+                                                                <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                                                                    <Clock className="w-3.5 h-3.5" /> Pendente
+                                                                </span>
+                                                            )}
+                                                        </td>
+
+                                                        {/* Status Melina */}
+                                                        <td className="px-gutter-md py-gutter-md whitespace-nowrap">
+                                                            {melOk === true ? (
+                                                                <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                                                                    <CheckCircle2 className="w-3.5 h-3.5" /> Enviado
+                                                                </span>
+                                                            ) : melOk === false ? (
+                                                                <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm">
+                                                                    <XCircle className="w-3.5 h-3.5" /> Falha
+                                                                </span>
+                                                            ) : (
+                                                                <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                                                                    <Clock className="w-3.5 h-3.5" /> Pendente
+                                                                </span>
+                                                            )}
+                                                        </td>
+
+                                                        {/* Horários */}
+                                                        <td className="px-gutter-md py-gutter-md whitespace-nowrap">
+                                                            {item.horario_mensagem_relatorio_enviada ? (
+                                                                <div className="flex flex-col font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                                                                    <span>
+                                                                        Rel:{" "}
+                                                                        {new Date(item.horario_mensagem_relatorio_enviada).toLocaleTimeString(
+                                                                            "pt-BR",
+                                                                            { hour: "2-digit", minute: "2-digit" }
+                                                                        )}
+                                                                    </span>
+                                                                    {item.horario_mensagem_melina_enviada && (
+                                                                        <span>
+                                                                            Mel:{" "}
+                                                                            {new Date(item.horario_mensagem_melina_enviada).toLocaleTimeString(
+                                                                                "pt-BR",
+                                                                                { hour: "2-digit", minute: "2-digit" }
+                                                                            )}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            ) : (
+                                                                <span className="font-mono text-mono-sm text-light-outline">—</span>
+                                                            )}
+                                                        </td>
+
+                                                        {/* Ações */}
+                                                        <td className="px-gutter-md py-gutter-md text-right whitespace-nowrap">
+                                                            <div className="inline-flex items-center gap-gutter-xs">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setViewingItem(item)}
+                                                                    className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-light-primary-soft text-light-on-primary-soft hover:bg-light-secondary-container font-label text-label-sm transition-colors duration-state-change"
+                                                                    title="Ver texto das mensagens"
+                                                                >
+                                                                    <Eye className="w-3.5 h-3.5" />
+                                                                    <span>Ver</span>
+                                                                </button>
+
+                                                                {!isTotalmenteEnviado && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleDispararItem(item.id)}
+                                                                        disabled={isSending}
+                                                                        className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-success text-white hover:bg-emerald-700 font-label text-label-sm transition-colors duration-state-change disabled:opacity-60"
+                                                                        title="Disparar relatório e melina via UAZAPI"
+                                                                    >
+                                                                        {isSending ? (
+                                                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                                        ) : (
+                                                                            <Send className="w-3.5 h-3.5" />
+                                                                        )}
+                                                                        <span>Disparar</span>
+                                                                    </button>
+                                                                )}
+
+                                                                {isMaster && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleDeleteItem(item.id)}
+                                                                        disabled={isDeleting}
+                                                                        aria-label={`Excluir ${item.cliente_enviado || item.id}`}
+                                                                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container transition-colors duration-state-change"
+                                                                        title="Remover registro"
+                                                                    >
+                                                                        {isDeleting ? (
+                                                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                                                        ) : (
+                                                                            <Trash2 className="w-4 h-4" />
+                                                                        )}
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+
+                                            {/* Clientes ativos com UAZAPI ainda sem registro de disparo nesta data */}
+                                            {filteredMissingClients.map((client) => (
+                                                <tr key={`missing-${client.id}`} className="bg-warning-container/25 hover:bg-warning-container/40 transition-colors">
+                                                    <td className="px-gutter-md py-gutter-md">
+                                                        <div className="flex flex-col gap-gutter-xs">
+                                                            <div className="flex items-center gap-gutter-sm">
+                                                                <span className="font-label text-label-lg text-light-on-surface">
+                                                                    {client.name}
+                                                                </span>
+                                                                <span className="font-label text-[11px] px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container">
+                                                                    Sem disparo hoje
+                                                                </span>
+                                                            </div>
+                                                            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums truncate max-w-[260px]">
+                                                                {client.numeroGrupoWhatsapp}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-gutter-md py-gutter-md whitespace-nowrap">
+                                                        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                                                            <Clock className="w-3.5 h-3.5" /> Não enviado
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-gutter-md py-gutter-md whitespace-nowrap">
+                                                        <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                                                            <Clock className="w-3.5 h-3.5" /> Não enviado
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-gutter-md py-gutter-md whitespace-nowrap">
+                                                        <span className="font-mono text-mono-sm text-light-outline">—</span>
+                                                    </td>
+                                                    <td className="px-gutter-md py-gutter-md text-right whitespace-nowrap">
+                                                        <span className="font-label text-label-sm text-on-warning-container">
+                                                            Aguardando automação
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </>
+                                    ) : (
+                                        <tr>
+                                            <td colSpan={5} className="py-12 text-center text-light-on-surface-variant text-body-md">
+                                                Nenhum registro encontrado para este filtro/dia.
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                {/* Right: Vertical Histórico de Disparos por Data */}
+                <aside aria-label="Histórico de Disparos por Data" className="lg:col-span-4 bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+                    <div className="flex items-center justify-between gap-gutter-sm">
+                        <div className="flex items-center gap-gutter-xs">
+                            <CalendarIcon className="w-4 h-4 text-light-primary" />
+                            <h2 className="font-title text-title-md text-light-on-surface">Histórico de Disparos</h2>
+                        </div>
+                    </div>
+
+                    <label className="flex flex-col gap-gutter-xs">
+                        <span className="font-label text-label-sm text-light-on-surface-variant">Selecionar data</span>
                         <input
                             type="date"
                             value={selectedDate}
                             onChange={(e) => setSelectedDate(e.target.value)}
-                            className="bg-slate-950 border border-slate-700 text-slate-200 text-xs px-2.5 py-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                            className="px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none cursor-pointer"
                         />
-                    </div>
-                </div>
+                    </label>
 
-                <div className="flex items-center gap-2.5 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-slate-700">
-                    {availableDates.length > 0 ? (
-                        availableDates.map((dStr) => {
-                            const isSelected = selectedDate === dStr;
-                            const stats = datesMap[dStr];
+                    <div className="flex flex-col gap-gutter-sm max-h-[600px] overflow-y-auto pr-1">
+                        {availableDates.length > 0 ? (
+                            availableDates.map((dStr) => {
+                                const isSelected = selectedDate === dStr;
+                                const stats = datesMap[dStr];
 
-                            const [ano, mes, dia] = dStr.split("-");
-                            const dObj = new Date(Number(ano), Number(mes) - 1, Number(dia));
-                            const weekday = dObj.toLocaleDateString("pt-BR", { weekday: "short" });
-                            const isMonday = dObj.getDay() === 1;
+                                const [ano, mes, dia] = dStr.split("-");
+                                const dObj = new Date(Number(ano), Number(mes) - 1, Number(dia));
+                                const weekday = dObj.toLocaleDateString("pt-BR", { weekday: "short" });
+                                const isMonday = dObj.getDay() === 1;
 
-                            return (
-                                <button
-                                    key={dStr}
-                                    onClick={() => setSelectedDate(dStr)}
-                                    className={cn(
-                                        "flex flex-col items-start px-4 py-2.5 rounded-xl border text-left transition-all shrink-0 min-w-[130px]",
-                                        isSelected
-                                            ? "bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-600/30 scale-[1.02]"
-                                            : "bg-slate-950/80 border-slate-800 hover:border-slate-700 text-slate-300 hover:bg-slate-800/40"
-                                    )}
-                                >
-                                    <div className="flex items-center justify-between w-full">
-                                        <span
-                                            className={cn(
-                                                "text-[10px] uppercase font-bold tracking-wider",
-                                                isSelected ? "text-indigo-200" : "text-slate-400"
-                                            )}
-                                        >
-                                            {weekday} {isMonday && "⭐"}
-                                        </span>
-                                        <span
-                                            className={cn(
-                                                "text-[10px] px-1.5 py-0.2 rounded font-mono font-semibold",
-                                                isSelected ? "bg-white/20 text-white" : "bg-slate-800 text-slate-300"
-                                            )}
-                                        >
-                                            {stats.total}
-                                        </span>
-                                    </div>
-                                    <span className="text-base font-extrabold mt-0.5">
-                                        {dia}/{mes}
-                                    </span>
-
-                                    <div className="flex items-center gap-2 mt-2 text-[10px] font-medium">
-                                        {stats.sucessos > 0 && (
-                                            <span className={isSelected ? "text-emerald-200" : "text-emerald-400"}>
-                                                ● {stats.sucessos} ok
-                                            </span>
+                                return (
+                                    <button
+                                        key={dStr}
+                                        type="button"
+                                        aria-pressed={isSelected}
+                                        onClick={() => setSelectedDate(dStr)}
+                                        className={cn(
+                                            "w-full text-left p-gutter-md rounded-md flex items-center justify-between transition-colors duration-state-change",
+                                            isSelected
+                                                ? "bg-light-primary-container text-light-on-primary-container shadow-sm"
+                                                : "bg-light-surface-container-low border border-light-outline-variant hover:border-light-primary"
                                         )}
-                                        {stats.falhas > 0 && (
-                                            <span className={isSelected ? "text-red-200" : "text-red-400"}>
-                                                ● {stats.falhas} erro
+                                    >
+                                        <div className="flex flex-col">
+                                            <div className="flex items-center gap-gutter-xs">
+                                                <span
+                                                    className={cn(
+                                                        "font-label text-label-sm uppercase",
+                                                        isSelected ? "text-light-on-primary-container/90" : "text-light-on-surface-variant"
+                                                    )}
+                                                >
+                                                    {weekday}
+                                                </span>
+                                                {isMonday && (
+                                                    <Star className={cn("w-3.5 h-3.5 fill-current", isSelected ? "text-warning-container" : "text-warning")} />
+                                                )}
+                                            </div>
+                                            <span
+                                                className={cn(
+                                                    "font-headline text-headline-md tabular-nums",
+                                                    isSelected ? "text-light-on-primary-container" : "text-light-on-surface"
+                                                )}
+                                            >
+                                                {dia}/{mes}
                                             </span>
-                                        )}
-                                        {stats.pendentes > 0 && (
-                                            <span className={isSelected ? "text-amber-200" : "text-amber-400"}>
-                                                ● {stats.pendentes} pend
+                                        </div>
+
+                                        <div className="flex flex-col items-end gap-gutter-xs">
+                                            <span
+                                                className={cn(
+                                                    "font-label text-label-sm px-gutter-sm py-0.5 rounded-full tabular-nums",
+                                                    isSelected
+                                                        ? "bg-navy-rail text-light-on-primary"
+                                                        : "bg-light-surface-container text-light-on-surface"
+                                                )}
+                                            >
+                                                {stats.total}
                                             </span>
-                                        )}
-                                    </div>
-                                </button>
-                            );
-                        })
-                    ) : (
-                        <p className="text-xs text-slate-500 py-3">
-                            Nenhum disparo registrado ainda. Os registros criados pela automação aparecerão agrupados por dia aqui.
-                        </p>
-                    )}
-                </div>
-            </div>
-
-            {/* CARDS DE RESUMO DO DIA */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl shadow-sm">
-                    <span className="text-xs font-medium text-slate-400">Total de Clientes</span>
-                    <p className="text-2xl font-black text-white mt-1">{dayStats.total}</p>
-                </div>
-                <div className="bg-slate-900 border border-emerald-500/20 p-4 rounded-xl shadow-sm">
-                    <span className="text-xs font-medium text-emerald-400">Disparados com Sucesso</span>
-                    <p className="text-2xl font-black text-emerald-400 mt-1">{dayStats.sucessos}</p>
-                </div>
-                <div className="bg-slate-900 border border-red-500/20 p-4 rounded-xl shadow-sm">
-                    <span className="text-xs font-medium text-red-400">Falhas / Erros</span>
-                    <p className="text-2xl font-black text-red-400 mt-1">{dayStats.falhas}</p>
-                </div>
-                <div className="bg-slate-900 border border-amber-500/20 p-4 rounded-xl shadow-sm">
-                    <span className="text-xs font-medium text-amber-400">Pendentes</span>
-                    <p className="text-2xl font-black text-amber-400 mt-1">{dayStats.pendentes}</p>
-                </div>
-            </div>
-
-            {/* TOOLBAR: BUSCA, FILTRO E BOTÃO DE REENVIAR PENDENTES */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="relative min-w-[260px]">
-                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <Input
-                            placeholder="Buscar por cliente, grupo ou mensagem..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="bg-slate-800/80 border-slate-700 pl-9 text-xs text-white h-9 rounded-lg"
-                        />
-                    </div>
-
-                    <div className="flex items-center bg-slate-800/90 p-1 rounded-lg border border-slate-700 text-xs">
-                        <button
-                            onClick={() => setStatusFilter("todos")}
-                            className={cn(
-                                "px-3 py-1 rounded-md font-medium transition-colors",
-                                statusFilter === "todos"
-                                    ? "bg-indigo-600 text-white shadow"
-                                    : "text-slate-400 hover:text-white"
-                            )}
-                        >
-                            Todos ({dayItems.length})
-                        </button>
-                        <button
-                            onClick={() => setStatusFilter("sucesso")}
-                            className={cn(
-                                "px-3 py-1 rounded-md font-medium transition-colors",
-                                statusFilter === "sucesso"
-                                    ? "bg-emerald-600 text-white shadow"
-                                    : "text-slate-400 hover:text-white"
-                            )}
-                        >
-                            Sucesso ({dayStats.sucessos})
-                        </button>
-                        <button
-                            onClick={() => setStatusFilter("falha")}
-                            className={cn(
-                                "px-3 py-1 rounded-md font-medium transition-colors",
-                                statusFilter === "falha"
-                                    ? "bg-red-600 text-white shadow"
-                                    : "text-slate-400 hover:text-white"
-                            )}
-                        >
-                            Falhas ({dayStats.falhas})
-                        </button>
-                        <button
-                            onClick={() => setStatusFilter("pendente")}
-                            className={cn(
-                                "px-3 py-1 rounded-md font-medium transition-colors",
-                                statusFilter === "pendente"
-                                    ? "bg-amber-600 text-white shadow"
-                                    : "text-slate-400 hover:text-white"
-                            )}
-                        >
-                            Pendentes ({dayStats.pendentes})
-                        </button>
-                    </div>
-                </div>
-
-                {/* BOTÃO COM TEXTO ESCURO PARA ALTO CONTRASTE */}
-                {dayStats.falhas + dayStats.pendentes > 0 && (
-                    <Button
-                        size="sm"
-                        onClick={handleDispararPendentesDoDia}
-                        disabled={isSendingBatch}
-                        className="!bg-emerald-400 hover:!bg-emerald-300 !text-slate-950 text-xs h-9 font-bold px-4 shadow-lg shadow-emerald-500/20"
-                    >
-                        {isSendingBatch ? (
-                            <Loader2 className="w-4 h-4 mr-1.5 animate-spin !text-slate-950" />
+                                            <div className="flex items-center gap-2 font-label text-label-sm tabular-nums">
+                                                {stats.sucessos > 0 && (
+                                                    <span className={isSelected ? "text-light-on-primary-container" : "text-on-success-container"}>
+                                                        {stats.sucessos} ok
+                                                    </span>
+                                                )}
+                                                {stats.falhas > 0 && (
+                                                    <span className={isSelected ? "text-light-error-container" : "text-light-error"}>
+                                                        {stats.falhas} erro
+                                                    </span>
+                                                )}
+                                                {stats.pendentes > 0 && (
+                                                    <span className={isSelected ? "text-warning-container" : "text-warning"}>
+                                                        {stats.pendentes} pend
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </button>
+                                );
+                            })
                         ) : (
-                            <Send className="w-4 h-4 mr-1.5 !text-slate-950" />
+                            <p className="text-body-sm text-light-on-surface-variant py-3">
+                                Nenhum disparo registrado ainda. Os registros criados pela automação aparecerão agrupados por dia aqui.
+                            </p>
                         )}
-                        Reenviar Pendentes/Falhas ({dayStats.falhas + dayStats.pendentes})
-                    </Button>
-                )}
-            </div>
-
-            {/* TABELA DE CLIENTES E DISPAROS */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-800/80 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                            <tr>
-                                <th className="py-3 px-4">Cliente</th>
-                                <th className="py-3 px-4">Grupo WhatsApp</th>
-                                <th className="py-3 px-4">Relatório Veículos</th>
-                                <th className="py-3 px-4">Mensagem Melina</th>
-                                <th className="py-3 px-4">Horários</th>
-                                <th className="py-3 px-4 text-right">Ação</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800/60">
-                            {loading ? (
-                                <tr>
-                                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                                        <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-400" />
-                                        Carregando registros...
-                                    </td>
-                                </tr>
-                            ) : filteredItems.length > 0 ? (
-                                filteredItems.map((item) => {
-                                    const relOk = item["mensagem_relatório_enviada"];
-                                    const melOk = item.mensagem_melina_enviada;
-                                    const isTotalmenteEnviado = relOk === true && melOk === true;
-                                    const isSending = sendingId === item.id;
-                                    const isDeleting = deletingId === item.id;
-
-                                    return (
-                                        <tr key={item.id} className="hover:bg-slate-800/40 transition-colors">
-                                            {/* Cliente */}
-                                            <td className="py-3.5 px-4 font-semibold text-slate-100">
-                                                <div className="flex flex-col">
-                                                    <span>{item.cliente_enviado || "Sem Nome"}</span>
-                                                    <span className="text-[11px] text-slate-500 font-mono">
-                                                        ID #{item.id}
-                                                    </span>
-                                                </div>
-                                            </td>
-
-                                            {/* Grupo WhatsApp */}
-                                            <td className="py-3.5 px-4 text-xs font-mono text-slate-300">
-                                                <div className="flex items-center gap-1.5">
-                                                    <Phone className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                                    <span className="truncate max-w-[200px]" title={item.telefone_grupo || ""}>
-                                                        {item.telefone_grupo || "—"}
-                                                    </span>
-                                                </div>
-                                            </td>
-
-                                            {/* Status Relatório */}
-                                            <td className="py-3.5 px-4">
-                                                {relOk === true ? (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-md">
-                                                        <CheckCircle2 className="w-3.5 h-3.5" /> Enviado
-                                                    </span>
-                                                ) : relOk === false ? (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded-md">
-                                                        <XCircle className="w-3.5 h-3.5" /> Falha
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-md">
-                                                        <Clock className="w-3.5 h-3.5" /> Pendente
-                                                    </span>
-                                                )}
-                                            </td>
-
-                                            {/* Status Melina */}
-                                            <td className="py-3.5 px-4">
-                                                {melOk === true ? (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-md">
-                                                        <CheckCircle2 className="w-3.5 h-3.5" /> Enviado
-                                                    </span>
-                                                ) : melOk === false ? (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded-md">
-                                                        <XCircle className="w-3.5 h-3.5" /> Falha
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-md">
-                                                        <Clock className="w-3.5 h-3.5" /> Pendente
-                                                    </span>
-                                                )}
-                                            </td>
-
-                                            {/* Horários */}
-                                            <td className="py-3.5 px-4 text-xs text-slate-400 whitespace-nowrap font-mono">
-                                                {item.horario_mensagem_relatorio_enviada ? (
-                                                    <div>
-                                                        <span>
-                                                            Rel:{" "}
-                                                            {new Date(item.horario_mensagem_relatorio_enviada).toLocaleTimeString(
-                                                                "pt-BR",
-                                                                { hour: "2-digit", minute: "2-digit" }
-                                                            )}
-                                                        </span>
-                                                        {item.horario_mensagem_melina_enviada && (
-                                                            <span className="block text-[11px] text-slate-500">
-                                                                Mel:{" "}
-                                                                {new Date(item.horario_mensagem_melina_enviada).toLocaleTimeString(
-                                                                    "pt-BR",
-                                                                    { hour: "2-digit", minute: "2-digit" }
-                                                                )}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-slate-600">—</span>
-                                                )}
-                                            </td>
-
-                                            {/* Ações */}
-                                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                                                <div className="flex items-center justify-end gap-2">
-                                                    {/* Botão Ver Mensagens */}
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => setViewingItem(item)}
-                                                        className="h-8 px-2.5 text-xs text-slate-300 hover:text-white hover:bg-slate-800"
-                                                        title="Ver texto das mensagens"
-                                                    >
-                                                        <Eye className="w-3.5 h-3.5 mr-1 text-indigo-400" />
-                                                        Ver
-                                                    </Button>
-
-                                                    {/* REGRA: Se JÁ foi enviado com sucesso, NÃO exibe botão de reenviar */}
-                                                    {isTotalmenteEnviado ? (
-                                                        <span className="inline-flex items-center text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-md border border-emerald-500/20">
-                                                            <Check className="w-3.5 h-3.5 mr-1" /> Concluído
-                                                        </span>
-                                                    ) : (
-                                                        /* Botão com texto escuro para alto contraste */
-                                                        <Button
-                                                            size="sm"
-                                                            onClick={() => handleDispararItem(item.id)}
-                                                            disabled={isSending}
-                                                            className="!bg-emerald-400 hover:!bg-emerald-300 !text-slate-950 h-8 px-3 text-xs font-bold shadow-md shadow-emerald-500/10"
-                                                            title="Disparar relatório e melina via UAZAPI"
-                                                        >
-                                                            {isSending ? (
-                                                                <Loader2 className="w-3.5 h-3.5 animate-spin !text-slate-950" />
-                                                            ) : (
-                                                                <Send className="w-3.5 h-3.5 mr-1 !text-slate-950" />
-                                                            )}
-                                                            Disparar
-                                                        </Button>
-                                                    )}
-
-                                                    {/* Botão Excluir (apenas Master) */}
-                                                    {isMaster && (
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            onClick={() => handleDeleteItem(item.id)}
-                                                            disabled={isDeleting}
-                                                            className="h-8 w-8 text-slate-500 hover:text-red-400 hover:bg-red-500/10"
-                                                            title="Remover registro"
-                                                        >
-                                                            {isDeleting ? (
-                                                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                            ) : (
-                                                                <Trash2 className="w-3.5 h-3.5" />
-                                                            )}
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })
-                            ) : (
-                                <tr>
-                                    <td colSpan={6} className="py-12 text-center text-slate-500">
-                                        Nenhum registro encontrado para este filtro/dia.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                    </div>
+                </aside>
             </div>
 
             {/* MODAL DE CONFIGURAÇÃO DO TOKEN (ADMIN MASTER APENAS) */}
             {isMaster && isTokenModalOpen && (
                 <Modal
+                    theme="light"
                     isOpen={isTokenModalOpen}
                     onClose={() => setIsTokenModalOpen(false)}
                     title="Configuração do Token UAZAPI"
+                    className="max-w-lg"
                 >
                     <div className="space-y-4">
-                        <p className="text-xs text-slate-400 leading-relaxed">
+                        <p className="text-body-sm text-light-on-surface-variant leading-relaxed">
                             O token abaixo é utilizado exclusivamente para autenticar o envio de mensagens de texto na
-                            UAZAPI (<code className="text-indigo-300">https://designonline.uazapi.com/send/text</code>).
+                            UAZAPI (<code className="text-light-primary font-mono text-mono-sm">https://designonline.uazapi.com/send/text</code>).
                             Apenas usuários administradores (Master) podem visualizar ou alterar esta chave.
                         </p>
 
                         <div>
-                            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                            <label className="block font-label text-label-sm text-light-on-surface mb-1.5">
                                 Chave de API / Token
                             </label>
                             <Input
@@ -819,205 +972,115 @@ export default function ListaCarrosPage() {
                                 value={uazapiToken}
                                 onChange={(e) => setUazapiToken(e.target.value)}
                                 placeholder="Insira o token da UAZAPI..."
-                                className="bg-slate-950 border-slate-700 text-white font-mono text-xs"
+                                className="bg-light-surface-container-low border-light-outline-variant text-light-on-surface font-mono text-mono-sm"
                             />
                         </div>
 
-                        <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
-                            <Button
-                                variant="outline"
+                        <div className="flex justify-end gap-2 pt-3 border-t border-light-outline-variant">
+                            <button
+                                type="button"
                                 onClick={() => setIsTokenModalOpen(false)}
-                                className="border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
+                                className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
                             >
                                 Cancelar
-                            </Button>
-                            <Button
+                            </button>
+                            <button
+                                type="button"
                                 onClick={handleSaveToken}
                                 disabled={isSavingToken}
-                                className="!bg-emerald-400 hover:!bg-emerald-300 !text-slate-950 font-bold"
+                                className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm font-semibold shadow-sm transition-colors disabled:opacity-50"
                             >
                                 {isSavingToken ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}
                                 Salvar Token
-                            </Button>
+                            </button>
                         </div>
                     </div>
                 </Modal>
             )}
 
-            {/* MODAL DE LIBERAR ACESSO A USUÁRIOS (ADMIN MASTER APENAS) */}
-            {isMaster && isUsersModalOpen && (
-                <Modal
-                    isOpen={isUsersModalOpen}
-                    onClose={() => setIsUsersModalOpen(false)}
-                    title="Permissões de Acesso: Lista de Carros"
-                >
-                    <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
-                        <p className="text-xs text-slate-400 leading-relaxed">
-                            Marque os usuários comuns que devem ter permissão para visualizar e operar a tela{" "}
-                            <strong>Lista de Carros</strong>. Usuários com perfil Master já possuem acesso total por padrão.
-                        </p>
-
-                        <div className="space-y-2 bg-slate-950 p-3 rounded-xl border border-slate-800">
-                            {allUsers
-                                .filter((u) => u.role !== "master")
-                                .map((u) => {
-                                    const uEmail = u.email.toLowerCase();
-                                    const isChecked = selectedAllowedEmails.includes(uEmail);
-
-                                    return (
-                                        <label
-                                            key={u.email}
-                                            className={cn(
-                                                "flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-colors text-xs",
-                                                isChecked
-                                                    ? "bg-indigo-600/20 border-indigo-500/50 text-indigo-200"
-                                                    : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800/40"
-                                            )}
-                                        >
-                                            <div className="flex items-center gap-2.5">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={isChecked}
-                                                    onChange={(e) => {
-                                                        if (e.target.checked) {
-                                                            setSelectedAllowedEmails((prev) => [...prev, uEmail]);
-                                                        } else {
-                                                            setSelectedAllowedEmails((prev) =>
-                                                                prev.filter((em) => em !== uEmail)
-                                                            );
-                                                        }
-                                                    }}
-                                                    className="w-4 h-4 rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0 cursor-pointer"
-                                                />
-                                                <div>
-                                                    <span className="font-semibold block">{u.name || "Sem Nome"}</span>
-                                                    <span className="text-[11px] text-slate-400 font-mono">{u.email}</span>
-                                                </div>
-                                            </div>
-                                            <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded uppercase">
-                                                {u.role}
-                                            </span>
-                                        </label>
-                                    );
-                                })}
-
-                            {allUsers.filter((u) => u.role !== "master").length === 0 && (
-                                <p className="text-xs text-slate-500 py-3 text-center">
-                                    Nenhum usuário comum encontrado no sistema.
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
-                            <Button
-                                variant="outline"
-                                onClick={() => setIsUsersModalOpen(false)}
-                                className="border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
-                            >
-                                Cancelar
-                            </Button>
-                            <Button
-                                onClick={handleSaveAllowedUsers}
-                                disabled={isSavingUsers}
-                                className="!bg-emerald-400 hover:!bg-emerald-300 !text-slate-950 font-bold"
-                            >
-                                {isSavingUsers ? (
-                                    <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
-                                ) : (
-                                    <Check className="w-4 h-4 mr-1.5" />
-                                )}
-                                Salvar Permissões
-                            </Button>
-                        </div>
-                    </div>
-                </Modal>
-            )}
-
-            {/* MODAL DE VISUALIZAÇÃO DAS MENSAGENS COM PREVIEW ESTILO WHATSAPP */}
+            {/* MODAL DE VISUALIZAÇÃO DAS MENSAGENS */}
             {viewingItem && (
                 <Modal
+                    theme="light"
                     isOpen={!!viewingItem}
                     onClose={() => setViewingItem(null)}
                     title={viewingItem.cliente_enviado || "Visualização das Mensagens"}
-                    className="max-w-xl mx-auto border-slate-800 bg-slate-950/95 p-0 overflow-hidden shadow-2xl"
+                    className="max-w-xl"
                 >
-                    <div className="p-5 space-y-4">
-                        {/* Destino do Envio */}
-                        <div className="flex items-center justify-between bg-slate-900/90 px-3.5 py-2.5 rounded-xl border border-slate-800 text-xs">
-                            <div className="flex items-center gap-2">
-                                <Phone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                                <span className="text-slate-400">Grupo WhatsApp:</span>
-                                <span className="text-slate-200 font-mono font-medium">{viewingItem.telefone_grupo || "Não informado"}</span>
+                    <div className="space-y-4">
+                        <div className="flex items-center justify-between bg-light-surface-container-low px-3.5 py-2.5 rounded-lg border border-light-outline-variant text-body-sm">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <Phone className="w-3.5 h-3.5 text-success shrink-0" />
+                                <span className="text-light-on-surface-variant">Grupo WhatsApp:</span>
+                                <span className="text-light-on-surface font-mono text-mono-sm truncate">
+                                    {viewingItem.telefone_grupo || "Não informado"}
+                                </span>
                             </div>
-                            <span className="text-[10px] text-slate-500 font-mono">ID #{viewingItem.id}</span>
+                            <span className="font-mono text-mono-sm text-light-on-surface-variant shrink-0 ml-2">ID #{viewingItem.id}</span>
                         </div>
 
-                        {/* Balão 1: Mensagem do Relatório */}
                         <div className="space-y-1.5">
                             <div className="flex items-center justify-between px-1">
-                                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                                    <FileText className="w-3 h-3 text-indigo-400" /> 1. Lista de Veículos
+                                <span className="font-label text-label-sm text-light-on-surface-variant uppercase flex items-center gap-1.5">
+                                    <FileText className="w-3.5 h-3.5 text-light-primary" /> 1. Lista de Veículos
                                 </span>
                                 {viewingItem["mensagem_relatório_enviada"] ? (
-                                    <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full font-medium border border-emerald-500/20">
+                                    <span className="font-label text-label-sm text-on-success-container bg-success-container px-2 py-0.5 rounded-full">
                                         Enviada
                                     </span>
                                 ) : (
-                                    <span className="text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full font-medium border border-amber-500/20">
+                                    <span className="font-label text-label-sm text-on-warning-container bg-warning-container px-2 py-0.5 rounded-full">
                                         Pendente
                                     </span>
                                 )}
                             </div>
-                            <div className="relative bg-[#0b141a] border border-[#222e35] rounded-2xl rounded-tl-sm p-4 text-[13px] leading-relaxed text-[#e9edef] max-h-56 overflow-y-auto whitespace-pre-wrap font-sans selection:bg-emerald-500/30">
-                                {viewingItem.mensagem_relatorio || <span className="text-slate-500 italic">Sem mensagem de relatório</span>}
+                            <div className="bg-[#0b141a] border border-slate-800 rounded-xl rounded-tl-sm p-4 text-[13px] leading-relaxed text-[#e9edef] max-h-56 overflow-y-auto whitespace-pre-wrap font-body">
+                                {viewingItem.mensagem_relatorio || <span className="text-slate-400 italic">Sem mensagem de relatório</span>}
                             </div>
                         </div>
 
-                        {/* Balão 2: Mensagem da Melina */}
                         <div className="space-y-1.5">
                             <div className="flex items-center justify-between px-1">
-                                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                                    <UserCheck className="w-3 h-3 text-pink-400" /> 2. Mensagem da Atendente
+                                <span className="font-label text-label-sm text-light-on-surface-variant uppercase flex items-center gap-1.5">
+                                    <UserCheck className="w-3.5 h-3.5 text-light-primary" /> 2. Mensagem da Atendente
                                 </span>
                                 {viewingItem.mensagem_melina_enviada ? (
-                                    <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full font-medium border border-emerald-500/20">
+                                    <span className="font-label text-label-sm text-on-success-container bg-success-container px-2 py-0.5 rounded-full">
                                         Enviada
                                     </span>
                                 ) : (
-                                    <span className="text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full font-medium border border-amber-500/20">
+                                    <span className="font-label text-label-sm text-on-warning-container bg-warning-container px-2 py-0.5 rounded-full">
                                         Pendente
                                     </span>
                                 )}
                             </div>
-                            <div className="relative bg-[#0b141a] border border-[#222e35] rounded-2xl rounded-tl-sm p-4 text-[13px] leading-relaxed text-[#e9edef] whitespace-pre-wrap font-sans selection:bg-emerald-500/30">
-                                {viewingItem.mensagem_melina || <span className="text-slate-500 italic">Sem mensagem da atendente</span>}
+                            <div className="bg-[#0b141a] border border-slate-800 rounded-xl rounded-tl-sm p-4 text-[13px] leading-relaxed text-[#e9edef] whitespace-pre-wrap font-body">
+                                {viewingItem.mensagem_melina || <span className="text-slate-400 italic">Sem mensagem da atendente</span>}
                             </div>
                         </div>
 
-                        {/* Rodapé com botões compactos e elegantes */}
-                        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800/80">
-                            <Button
-                                variant="outline"
-                                size="sm"
+                        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-light-outline-variant">
+                            <button
+                                type="button"
                                 onClick={() => setViewingItem(null)}
-                                className="border-slate-700 bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 text-xs h-9 px-4 rounded-lg"
+                                className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
                             >
                                 Fechar
-                            </Button>
+                            </button>
 
                             {!(viewingItem["mensagem_relatório_enviada"] && viewingItem.mensagem_melina_enviada) && (
-                                <Button
-                                    size="sm"
+                                <button
+                                    type="button"
                                     onClick={() => {
                                         const id = viewingItem.id;
                                         setViewingItem(null);
                                         handleDispararItem(id);
                                     }}
-                                    className="!bg-emerald-400 hover:!bg-emerald-300 !text-slate-950 font-bold text-xs h-9 px-4 rounded-lg shadow-md shadow-emerald-500/20"
+                                    className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-success hover:bg-emerald-700 text-white font-label text-label-sm font-semibold shadow-sm transition-colors"
                                 >
-                                    <Send className="w-3.5 h-3.5 mr-1.5 !text-slate-950" />
+                                    <Send className="w-3.5 h-3.5 mr-1.5" />
                                     Disparar Agora
-                                </Button>
+                                </button>
                             )}
                         </div>
                     </div>

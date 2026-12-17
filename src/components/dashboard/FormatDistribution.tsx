@@ -16,8 +16,8 @@ interface FormatDistributionProps {
 export default function FormatDistribution({ feed, stories, isLoading }: FormatDistributionProps) {
     if (isLoading) {
         return (
-            <div className="h-80 bg-gray-800 rounded-xl border border-gray-700 animate-pulse flex items-center justify-center">
-                <span className="text-gray-500">Carregando distribuição...</span>
+            <div className="h-80 bg-light-surface rounded-md border border-light-outline-variant animate-pulse flex items-center justify-center">
+                <span className="text-light-on-surface-variant text-body-sm">Carregando distribuição...</span>
             </div>
         );
     }
@@ -27,29 +27,35 @@ export default function FormatDistribution({ feed, stories, isLoading }: FormatD
         { name: 'Stories (Vertical)', value: stories },
     ].filter((item) => item.value > 0);
 
-    const COLORS = ['#8B5CF6', '#EC4899']; // Purple, Pink
+    const COLORS = ['#0037B0', '#4D5B94'];
+    const total = feed + stories;
+    const pctFeed = total > 0 ? Math.round((feed / total) * 100) : 0;
+    const pctStories = total > 0 ? Math.round((stories / total) * 100) : 0;
 
     if (data.length === 0) {
         return (
-            <div className="h-80 bg-gray-800 rounded-xl border border-gray-700 flex items-center justify-center">
-                <span className="text-gray-400">Sem dados de distribuição</span>
+            <div className="h-80 bg-light-surface rounded-md border border-light-outline-variant flex items-center justify-center">
+                <span className="text-light-on-surface-variant text-body-sm">Sem dados de distribuição</span>
             </div>
         );
     }
 
     return (
-        <div className="bg-gray-800 p-6 rounded-xl border border-gray-700">
-            <h3 className="text-lg font-semibold text-white mb-2">Distribuição por Formato</h3>
-            <div className="h-64 w-full flex items-center justify-center">
+        <article className="bg-light-surface p-gutter-lg rounded-md border border-light-outline-variant shadow-xs h-full flex flex-col justify-between gap-gutter-md">
+            <div>
+                <h3 className="font-title text-title-md text-light-on-surface">Distribuição por Formato</h3>
+                <p className="font-body text-body-sm text-light-on-surface-variant">Proporção de artes geradas</p>
+            </div>
+            <div className="h-56 w-full flex items-center justify-center">
                 <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                         <Pie
                             data={data}
                             cx="50%"
                             cy="50%"
-                            innerRadius={60}
-                            outerRadius={90}
-                            paddingAngle={5}
+                            innerRadius={56}
+                            outerRadius={84}
+                            paddingAngle={4}
                             dataKey="value"
                         >
                             {data.map((entry, index) => (
@@ -57,17 +63,31 @@ export default function FormatDistribution({ feed, stories, isLoading }: FormatD
                             ))}
                         </Pie>
                         <Tooltip
-                            contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#fff' }}
-                        />
-                        <Legend
-                            layout="horizontal"
-                            verticalAlign="bottom"
-                            align="center"
-                            wrapperStyle={{ paddingTop: '10px' }}
+                            contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#CBD5E1', borderRadius: '8px', color: '#0F172A', boxShadow: '0 4px 12px rgba(15,23,42,0.08)' }}
                         />
                     </PieChart>
                 </ResponsiveContainer>
             </div>
-        </div>
+            <div className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-gutter-xs">
+                        <span className="w-3 h-3 rounded-sm bg-light-primary" aria-hidden="true" />
+                        <span className="font-body text-body-md text-light-on-surface">Feed (Quadrado)</span>
+                    </span>
+                    <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">
+                        {feed.toLocaleString('pt-BR')} ({pctFeed}%)
+                    </span>
+                </div>
+                <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-gutter-xs">
+                        <span className="w-3 h-3 rounded-sm bg-light-secondary" aria-hidden="true" />
+                        <span className="font-body text-body-md text-light-on-surface">Stories (Vertical)</span>
+                    </span>
+                    <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">
+                        {stories.toLocaleString('pt-BR')} ({pctStories}%)
+                    </span>
+                </div>
+            </div>
+        </article>
     );
 }

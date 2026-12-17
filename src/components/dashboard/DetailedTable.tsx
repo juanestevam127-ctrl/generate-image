@@ -136,18 +136,23 @@ export default function DetailedTable({ data, isLoading, selectedClient }: Detai
 
     if (isLoading) {
         return (
-            <div className="bg-gray-800 p-6 rounded-xl border border-gray-700 animate-pulse h-96"></div>
+            <div className="bg-light-surface p-gutter-lg rounded-md border border-light-outline-variant animate-pulse h-96" />
         );
     }
 
     return (
-        <div className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden">
-            <div className="p-6 border-b border-gray-700 flex flex-col sm:flex-row justify-between items-center gap-4">
-                <h3 className="text-lg font-semibold text-white">
-                    {selectedClient ? `Histórico de ${selectedClient}` : 'Visão Geral por Cliente'}
-                </h3>
+        <section className="bg-light-surface rounded-md border border-light-outline-variant overflow-hidden shadow-xs">
+            <div className="p-gutter-lg border-b border-light-outline-variant flex flex-wrap justify-between items-center gap-gutter-md">
+                <div className="flex flex-col gap-gutter-xs">
+                    <h3 className="font-title text-title-md text-light-on-surface">
+                        {selectedClient ? `Histórico de ${selectedClient}` : 'Visão Geral por Cliente'}
+                    </h3>
+                    <p className="font-body text-body-sm text-light-on-surface-variant">
+                        Detalhamento de volume e proporção entre Feed e Stories
+                    </p>
+                </div>
 
-                <div className="flex gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-gutter-sm w-full sm:w-auto">
                     {!selectedClient && (
                         <div className="relative flex-1 sm:w-64">
                             <input
@@ -155,84 +160,88 @@ export default function DetailedTable({ data, isLoading, selectedClient }: Detai
                                 placeholder="Buscar cliente..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full bg-gray-900 border border-gray-700 rounded-lg py-2 pl-9 pr-4 text-sm text-white focus:outline-none focus:border-purple-500"
+                                className="w-full bg-light-surface-container-low border border-light-outline-variant rounded py-gutter-sm pl-9 pr-gutter-md font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary"
                             />
-                            <Search className="w-4 h-4 text-gray-500 absolute left-3 top-2.5" />
+                            <Search className="w-4 h-4 text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
                     )}
 
                     <button
+                        type="button"
                         onClick={handleExportCSV}
-                        className="flex items-center gap-2 px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm transition-colors"
+                        className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change"
                     >
-                        <Download className="w-4 h-4" />
-                        Exportar CSV
+                        <Download className="w-4 h-4 text-light-primary" />
+                        <span>Exportar CSV</span>
                     </button>
                 </div>
             </div>
 
             <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-gray-400">
-                    <thead className="bg-gray-900/50 text-gray-300 uppercase font-medium">
-                        <tr>
+                <table className="w-full text-left border-collapse">
+                    <thead>
+                        <tr className="bg-light-surface-container-low border-b border-light-outline-variant">
                             {selectedClient ? (
                                 <>
-                                    <th className="px-6 py-3 cursor-pointer" onClick={() => handleSort('created_at')}>
+                                    <th className="px-gutter-lg py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase cursor-pointer hover:text-light-on-surface" onClick={() => handleSort('created_at')}>
                                         Data/Hora <ArrowUpDown className="inline w-3 h-3 ml-1" />
                                     </th>
-                                    <th className="px-6 py-3 cursor-pointer" onClick={() => handleSort('formato')}>
+                                    <th className="px-gutter-md py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase cursor-pointer hover:text-light-on-surface" onClick={() => handleSort('formato')}>
                                         Formato <ArrowUpDown className="inline w-3 h-3 ml-1" />
                                     </th>
-                                    <th className="px-6 py-3">Imagem</th>
+                                    <th className="px-gutter-lg py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase">Imagem</th>
                                 </>
                             ) : (
                                 <>
-                                    <th className="px-6 py-3 cursor-pointer" onClick={() => handleSort('client')}>
+                                    <th className="px-gutter-lg py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase cursor-pointer hover:text-light-on-surface" onClick={() => handleSort('client')}>
                                         Cliente <ArrowUpDown className="inline w-3 h-3 ml-1" />
                                     </th>
-                                    <th className="px-6 py-3 cursor-pointer text-right" onClick={() => handleSort('total')}>
+                                    <th className="px-gutter-md py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase cursor-pointer text-right hover:text-light-on-surface" onClick={() => handleSort('total')}>
                                         Total <ArrowUpDown className="inline w-3 h-3 ml-1" />
                                     </th>
-                                    <th className="px-6 py-3 cursor-pointer text-right" onClick={() => handleSort('feed')}>
+                                    <th className="px-gutter-md py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase cursor-pointer text-right hover:text-light-on-surface" onClick={() => handleSort('feed')}>
                                         Feed <ArrowUpDown className="inline w-3 h-3 ml-1" />
                                     </th>
-                                    <th className="px-6 py-3 cursor-pointer text-right" onClick={() => handleSort('stories')}>
+                                    <th className="px-gutter-md py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase cursor-pointer text-right hover:text-light-on-surface" onClick={() => handleSort('stories')}>
                                         Stories <ArrowUpDown className="inline w-3 h-3 ml-1" />
                                     </th>
-                                    <th className="px-6 py-3 cursor-pointer text-right" onClick={() => handleSort('percentFeed')}>
+                                    <th className="px-gutter-md py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase cursor-pointer text-right hover:text-light-on-surface" onClick={() => handleSort('percentFeed')}>
                                         % Feed <ArrowUpDown className="inline w-3 h-3 ml-1" />
                                     </th>
-                                    <th className="px-6 py-3 cursor-pointer text-right" onClick={() => handleSort('percentStories')}>
+                                    <th className="px-gutter-md py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase cursor-pointer text-right hover:text-light-on-surface" onClick={() => handleSort('percentStories')}>
                                         % Stories <ArrowUpDown className="inline w-3 h-3 ml-1" />
                                     </th>
-                                    <th className="px-6 py-3 cursor-pointer" onClick={() => handleSort('lastGenerated')}>
+                                    <th className="px-gutter-lg py-gutter-md font-label text-label-sm text-light-on-surface-variant uppercase cursor-pointer text-right hover:text-light-on-surface" onClick={() => handleSort('lastGenerated')}>
                                         Última Arte <ArrowUpDown className="inline w-3 h-3 ml-1" />
                                     </th>
                                 </>
                             )}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-700">
+                    <tbody className="divide-y divide-light-outline-variant">
                         {paginatedData.length > 0 ? (
                             paginatedData.map((item, idx) => (
-                                <tr key={idx} className="hover:bg-gray-700/50 transition-colors">
+                                <tr key={idx} className="hover:bg-light-surface-container-low transition-colors duration-state-change">
                                     {selectedClient ? (
                                         <>
-                                            <td className="px-6 py-4">
+                                            <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface tabular-nums">
                                                 {format(new Date(item.created_at), 'dd/MM/yyyy HH:mm')}
                                             </td>
-                                            <td className="px-6 py-4">
-                                                <span className={`px-2 py-1 rounded text-xs font-medium ${item.formato === 'FEED' ? 'bg-purple-500/10 text-purple-400' : 'bg-pink-500/10 text-pink-400'
-                                                    }`}>
+                                            <td className="px-gutter-md py-gutter-md">
+                                                <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                                                    item.formato === 'FEED'
+                                                        ? 'bg-light-primary-soft text-light-on-primary-soft'
+                                                        : 'bg-light-surface-container text-light-secondary'
+                                                }`}>
                                                     {item.formato}
                                                 </span>
                                             </td>
-                                            <td className="px-6 py-4">
+                                            <td className="px-gutter-lg py-gutter-md">
                                                 <a
                                                     href={item.imagem}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="text-blue-400 hover:text-blue-300 underline truncate max-w-xs block"
+                                                    className="text-light-primary hover:underline font-label text-label-sm truncate max-w-xs block"
                                                 >
                                                     Ver Imagem
                                                 </a>
@@ -240,20 +249,28 @@ export default function DetailedTable({ data, isLoading, selectedClient }: Detai
                                         </>
                                     ) : (
                                         <>
-                                            <td className="px-6 py-4 font-medium text-white">{item.client}</td>
-                                            <td className="px-6 py-4 text-right">{item.total}</td>
-                                            <td className="px-6 py-4 text-right">{item.feed}</td>
-                                            <td className="px-6 py-4 text-right">{item.stories}</td>
-                                            <td className="px-6 py-4 text-right">{item.percentFeed}%</td>
-                                            <td className="px-6 py-4 text-right">{item.percentStories}%</td>
-                                            <td className="px-6 py-4">{format(new Date(item.lastGenerated), 'dd/MM/yyyy HH:mm')}</td>
+                                            <td className="px-gutter-lg py-gutter-md font-label text-label-lg text-light-on-surface">{item.client}</td>
+                                            <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-on-surface text-right tabular-nums">{item.total}</td>
+                                            <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-primary text-right tabular-nums">{item.feed}</td>
+                                            <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">{item.stories}</td>
+                                            <td className="px-gutter-md py-gutter-md text-right">
+                                                <span className={`inline-block px-gutter-sm py-0.5 rounded font-mono text-mono-sm tabular-nums ${
+                                                    item.percentFeed >= 90
+                                                        ? 'bg-success-container text-on-success-container'
+                                                        : 'bg-light-primary-soft text-light-on-primary-soft'
+                                                }`}>
+                                                    {item.percentFeed}%
+                                                </span>
+                                            </td>
+                                            <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">{item.percentStories}%</td>
+                                            <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">{format(new Date(item.lastGenerated), 'dd/MM/yyyy HH:mm')}</td>
                                         </>
                                     )}
                                 </tr>
                             ))
                         ) : (
                             <tr>
-                                <td colSpan={selectedClient ? 3 : 7} className="px-6 py-8 text-center text-gray-500">
+                                <td colSpan={selectedClient ? 3 : 7} className="px-6 py-10 text-center text-light-on-surface-variant font-body text-body-sm">
                                     Nenhum dado encontrado para o filtro atual.
                                 </td>
                             </tr>
@@ -262,30 +279,32 @@ export default function DetailedTable({ data, isLoading, selectedClient }: Detai
                 </table>
             </div>
 
-            <div className="bg-gray-900/50 px-6 py-4 border-t border-gray-700 flex items-center justify-between">
-                <span className="text-sm text-gray-400">
+            <div className="px-gutter-lg py-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm bg-light-surface">
+                <span className="font-body text-body-sm text-light-on-surface-variant">
                     Mostrando {Math.min(paginatedData.length, itemsPerPage)} de {sortedData.length} resultados
                 </span>
-                <div className="flex gap-2">
-                    <button
-                        onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                        disabled={currentPage === 1}
-                        className="p-1 rounded hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                        <ChevronLeft className="w-5 h-5 text-gray-400" />
-                    </button>
-                    <span className="text-sm text-gray-400 self-center">
+                <div className="flex items-center gap-gutter-sm">
+                    <span className="font-label text-label-sm text-light-on-surface-variant">
                         Página {currentPage} de {Math.max(1, totalPages)}
                     </span>
                     <button
+                        type="button"
+                        onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                        className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container disabled:opacity-40 disabled:cursor-not-allowed font-label text-label-sm transition-colors"
+                    >
+                        <ChevronLeft className="w-4 h-4" /> Anterior
+                    </button>
+                    <button
+                        type="button"
                         onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                         disabled={currentPage === totalPages || totalPages === 0}
-                        className="p-1 rounded hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container disabled:opacity-40 disabled:cursor-not-allowed font-label text-label-sm transition-colors"
                     >
-                        <ChevronRight className="w-5 h-5 text-gray-400" />
+                        Próxima <ChevronRight className="w-4 h-4" />
                     </button>
                 </div>
             </div>
-        </div>
+        </section>
     );
 }

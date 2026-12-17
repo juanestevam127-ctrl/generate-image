@@ -11,9 +11,10 @@ interface ModalProps {
     title: string;
     children: React.ReactNode;
     className?: string;
+    theme?: "dark" | "light";
 }
 
-export function Modal({ isOpen, onClose, title, children, className }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, className, theme = "dark" }: ModalProps) {
     const overlayRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -32,23 +33,47 @@ export function Modal({ isOpen, onClose, title, children, className }: ModalProp
 
     if (!isOpen) return null;
 
+    const isLight = theme === "light";
+
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div
+            ref={overlayRef}
+            onClick={(e) => e.target === overlayRef.current && onClose()}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200 p-4"
+        >
             <div
-                ref={overlayRef}
-                onClick={(e) => e.target === overlayRef.current && onClose()}
                 className={cn(
-                    "relative w-full max-h-[95vh] bg-card border border-border rounded-xl shadow-2xl flex flex-col mx-4 animate-in zoom-in-95 duration-200",
+                    "relative w-full max-h-[92vh] rounded-xl shadow-2xl flex flex-col animate-in zoom-in-95 duration-200",
+                    isLight
+                        ? "bg-light-surface border border-light-outline-variant text-light-on-surface"
+                        : "bg-card border border-border text-foreground",
                     className
                 )}
             >
-                <div className="flex items-center justify-between p-6 pb-0 shrink-0">
-                    <h2 className="text-xl font-bold">{title}</h2>
-                    <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 rounded-full">
+                <div
+                    className={cn(
+                        "flex items-center justify-between px-6 pt-5 pb-4 shrink-0",
+                        isLight && "border-b border-light-outline-variant"
+                    )}
+                >
+                    <h2 className={cn("text-lg font-headline font-bold", isLight && "text-light-on-surface")}>
+                        {title}
+                    </h2>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Fechar modal"
+                        className={cn(
+                            "inline-flex items-center justify-center h-8 w-8 rounded-full transition-colors",
+                            isLight
+                                ? "text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                                : "text-gray-400 hover:bg-white/10 hover:text-white"
+                        )}
+                    >
                         <X size={18} />
-                    </Button>
+                    </button>
                 </div>
-                <div className="flex-1 p-6 min-h-0 overflow-hidden">
+                <div className="flex-1 p-6 min-h-0 overflow-y-auto">
                     {children}
                 </div>
             </div>

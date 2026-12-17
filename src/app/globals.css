@@ -91,6 +91,46 @@ body {
   /* Light gray on hover */
 }
 
+/* V1 Light Shell Overrides */
+.v1-light-shell {
+  --background: 214 44% 97%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 221 100% 35%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 214 55% 96%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 214 55% 96%;
+  --muted-foreground: 215 19% 35%;
+  --accent: 214 95% 93%;
+  --accent-foreground: 224 64% 33%;
+  --border: 213 27% 84%;
+  --input: 213 27% 84%;
+  --ring: 221 100% 35%;
+}
+
+.v1-light-shell .glass-card {
+  background: #ffffff;
+  border: 1px solid #CBD5E1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.v1-light-shell ::-webkit-scrollbar-track {
+  background: #EFF4FB;
+}
+
+.v1-light-shell ::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-color: #EFF4FB;
+}
+
+.v1-light-shell ::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
 /* Utility Classes */
 .flex-center {
   display: flex;

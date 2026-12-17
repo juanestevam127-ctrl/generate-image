@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Upload, X, Loader2, Save, Car, LayoutList, Plus, Search, Filter, Trash2, Clock, History, AlertCircle } from "lucide-react";
+import { Upload, X, Loader2, Save, Car, LayoutList, Plus, Search, Filter, Trash2, Clock, History, AlertCircle, Pencil, RefreshCw } from "lucide-react";
 import { getPresignedUrlAction } from "@/app/actions/upload";
 import { getGosTasksAction, getClickupListStatusesAction, updateClickupTaskStatusAction, updateClickupTaskDataAction } from "@/app/actions/clickup";
 import { getVeiculoByTaskIdAction, updateVeiculoDadosAction } from "@/app/actions/veiculo";
@@ -408,131 +408,190 @@ export default function VeiculosPage() {
         }
     };
 
+    const getStatusSelectStyle = (statusStr: string) => {
+        const s = String(statusStr || "").toLowerCase();
+        if (s.includes("anúncio") || s.includes("anuncio")) {
+            return "bg-light-primary-soft border-light-primary text-light-on-primary-soft";
+        }
+        if (s.includes("arte") || s.includes("edição") || s.includes("edicao") || s.includes("ajuste") || s.includes("pendente")) {
+            return "bg-warning-container border-warning text-on-warning-container";
+        }
+        if (s.includes("conclu") || s.includes("publicado") || s.includes("aprovado") || s.includes("pronto")) {
+            return "bg-success-container border-success text-on-success-container";
+        }
+        return "bg-light-surface-container-low border-light-outline-variant text-light-on-surface";
+    };
+
     if (!user) return null;
     const availableClients = clients.filter(c => c.clickupTarefaId && c.clienteAtivo !== false).sort((a, b) => a.name.localeCompare(b.name));
 
     return (
-        <div className="space-y-6 pb-20">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-white mb-1 flex items-center">
-                        <Car className="mr-2 text-indigo-400 w-8 h-8" />
-                        Veículos e Estoque GOS
-                    </h1>
-                    <p className="text-muted-foreground">
-                        Acompanhe tarefas no GOS, altere status, ou adicione novos veículos ao estoque.
-                    </p>
+        <div className="flex flex-col gap-gutter-lg pb-16 animate-in fade-in duration-300">
+            {/* Page Header + Sub-Tab Toggle */}
+            <header className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+                <div className="flex items-center gap-gutter-md">
+                    <div className="w-11 h-11 rounded-md bg-light-primary-soft text-light-primary flex items-center justify-center shrink-0">
+                        <Car className="w-5 h-5" />
+                    </div>
+                    <div className="flex flex-col gap-gutter-xs">
+                        <h1 className="font-headline text-headline-lg text-light-on-surface">
+                            Veículos e Estoque GOS
+                        </h1>
+                        <p className="font-body text-body-md text-light-on-surface-variant text-pretty">
+                            Acompanhe tarefas no GOS, altere status, ou adicione novos veículos ao estoque.
+                        </p>
+                    </div>
                 </div>
-                <div className="bg-white/5 p-1 rounded-lg border border-white/10 flex space-x-1">
+
+                <div className="inline-flex items-center p-gutter-xs rounded-lg bg-light-surface-container-low border border-light-outline-variant gap-gutter-xs">
                     <button
+                        type="button"
+                        aria-pressed={activeTab === "lista"}
                         onClick={() => setActiveTab("lista")}
-                        className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${activeTab === "lista" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                        className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md font-label text-label-sm transition-colors duration-state-change ${
+                            activeTab === "lista"
+                                ? "bg-light-primary text-light-on-primary shadow-sm"
+                                : "text-light-on-surface-variant hover:text-light-on-surface"
+                        }`}
                     >
-                        <LayoutList className="w-4 h-4" /> Painel GOS
+                        <LayoutList className="w-4 h-4" />
+                        <span>Painel GOS</span>
                     </button>
                     <button
+                        type="button"
+                        aria-pressed={activeTab === "novo"}
                         onClick={() => setActiveTab("novo")}
-                        className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${activeTab === "novo" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                        className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md font-label text-label-sm transition-colors duration-state-change ${
+                            activeTab === "novo"
+                                ? "bg-light-primary text-light-on-primary shadow-sm"
+                                : "text-light-on-surface-variant hover:text-light-on-surface"
+                        }`}
                     >
-                        <Plus className="w-4 h-4" /> Adicionar Veículo
+                        <Plus className="w-4 h-4" />
+                        <span>Adicionar Veículo</span>
                     </button>
                 </div>
-            </div>
+            </header>
 
             {activeTab === "lista" && (
-                <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    <Card className="bg-zinc-900 border-white/10 shadow-xl">
-                        <CardHeader className="pb-4">
-                            <CardTitle className="text-white text-lg">Filtros</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <Input 
-                                    type="text"
-                                    placeholder="Pesquisar por nome do veículo ou ID do ClickUp..."
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pl-9 pr-9 bg-zinc-800/80 border-white/10 text-white placeholder:text-gray-500 focus-visible:ring-indigo-500"
-                                />
-                                {searchQuery && (
-                                    <button 
-                                        onClick={() => setSearchQuery("")}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors"
-                                        title="Limpar pesquisa"
-                                    >
-                                        <X className="w-4 h-4" />
-                                    </button>
-                                )}
-                            </div>
+                <div className="flex flex-col gap-gutter-lg animate-in fade-in duration-300">
+                    {/* Filtros Card */}
+                    <section aria-label="Filtros" className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+                        <h2 className="font-title text-title-md text-light-on-surface">Filtros</h2>
 
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div className="space-y-1">
-                                    <Label className="text-gray-400">Cliente</Label>
-                                    <MultiSelectDropdown 
-                                        options={availableClients}
-                                        selected={filterClients}
-                                        onChange={setFilterClients}
-                                        placeholder="Todos os Clientes"
-                                        renderLabel={(c: any) => c.name}
-                                        valueKey="clickupTarefaId"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-gray-400">Responsável</Label>
-                                    <MultiSelectDropdown 
-                                        options={assignees}
-                                        selected={filterAssignees}
-                                        onChange={setFilterAssignees}
-                                        placeholder="Todos os Responsáveis"
-                                        renderLabel={(a: any) => a.username}
-                                        valueKey={(a: any) => a.id.toString()}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-gray-400">Status</Label>
-                                    <MultiSelectDropdown 
-                                        options={statuses}
-                                        selected={filterStatuses}
-                                        onChange={setFilterStatuses}
-                                        placeholder="Todos os Status"
-                                        renderLabel={(s: any) => s.status.toUpperCase()}
-                                        valueKey="status"
-                                    />
-                                </div>
+                        <div className="relative">
+                            <Search className="w-4 h-4 text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                type="search"
+                                placeholder="Pesquisar por nome do veículo ou ID do ClickUp..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full pl-10 pr-10 py-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
+                            />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchQuery("")}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant hover:text-light-on-surface transition-colors"
+                                    title="Limpar pesquisa"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+                            <div className="flex flex-col gap-gutter-xs">
+                                <span className="font-label text-label-sm text-light-on-surface-variant">Cliente</span>
+                                <MultiSelectDropdown
+                                    options={availableClients}
+                                    selected={filterClients}
+                                    onChange={setFilterClients}
+                                    placeholder="Todos os Clientes"
+                                    renderLabel={(c: any) => c.name}
+                                    valueKey="clickupTarefaId"
+                                />
                             </div>
-                        </CardContent>
-                    </Card>
+                            <div className="flex flex-col gap-gutter-xs">
+                                <span className="font-label text-label-sm text-light-on-surface-variant">Responsável</span>
+                                <MultiSelectDropdown
+                                    options={assignees}
+                                    selected={filterAssignees}
+                                    onChange={setFilterAssignees}
+                                    placeholder="Todos os Responsáveis"
+                                    renderLabel={(a: any) => a.username}
+                                    valueKey={(a: any) => a.id.toString()}
+                                />
+                            </div>
+                            <div className="flex flex-col gap-gutter-xs">
+                                <span className="font-label text-label-sm text-light-on-surface-variant">Status</span>
+                                <MultiSelectDropdown
+                                    options={statuses}
+                                    selected={filterStatuses}
+                                    onChange={setFilterStatuses}
+                                    placeholder="Todos os Status"
+                                    renderLabel={(s: any) => s.status.toUpperCase()}
+                                    valueKey="status"
+                                />
+                            </div>
+                        </div>
+                    </section>
 
                     {isLoadingTasks ? (
-                        <div className="flex flex-col items-center justify-center py-20 text-indigo-400">
+                        <div className="flex flex-col items-center justify-center py-20 text-light-primary">
                             <Loader2 className="w-8 h-8 animate-spin mb-4" />
-                            <p>Carregando tarefas do ClickUp...</p>
+                            <p className="text-body-md text-light-on-surface-variant">Carregando tarefas do ClickUp...</p>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <section aria-label="Tarefas no GOS" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md items-stretch">
                             {filteredTasks.length === 0 ? (
-                                <div className="col-span-full text-center py-12 text-gray-500">
+                                <div className="col-span-full text-center py-12 text-light-on-surface-variant bg-light-surface border border-dashed border-light-outline-variant rounded-md">
                                     Nenhum veículo encontrado com os filtros atuais.
                                 </div>
                             ) : (
                                 filteredTasks.map(task => {
                                     const cClient = availableClients.find(c => c.clickupTarefaId === task.clientId);
                                     return (
-                                        <Card key={task.id} className="bg-zinc-900 border-white/10 p-4 flex flex-col space-y-4 shadow-xl hover:border-indigo-500/50 transition-colors">
-                                            <div className="flex justify-between items-start">
-                                                <div>
-                                                    <h3 className="text-white font-bold text-sm mb-1 line-clamp-2" title={task.name}>{task.name}</h3>
-                                                    <p className="text-xs text-indigo-300 font-semibold">{cClient ? cClient.name : "Cliente Não Vinculado"}</p>
+                                        <article
+                                            key={task.id}
+                                            className="h-full bg-light-surface border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-md hover:border-light-primary transition-colors duration-state-change"
+                                        >
+                                            <div className="flex items-start justify-between gap-gutter-sm">
+                                                <div className="flex flex-col gap-gutter-xs min-w-0">
+                                                    <h3 className="font-label text-label-lg text-light-on-surface line-clamp-2" title={task.name}>
+                                                        {task.name}
+                                                    </h3>
+                                                    <span
+                                                        className={`font-label text-label-sm uppercase truncate ${
+                                                            cClient ? "text-light-primary" : "text-light-on-surface-variant"
+                                                        }`}
+                                                    >
+                                                        {cClient ? cClient.name : "Cliente Não Vinculado"}
+                                                    </span>
                                                 </div>
-                                                  <div className="flex items-center gap-1">
-                                                        <button onClick={() => handleHistoryClick(task)} className="p-1.5 text-amber-400 hover:bg-amber-500/20 rounded transition-colors" title="Ver Histórico / Logs">
-                                                            <Clock className="w-4 h-4" />
-                                                        </button>
-                                                        <button onClick={() => handleEditClick(task)} className="p-1.5 text-indigo-400 hover:bg-indigo-500/20 rounded transition-colors" title="Editar Veículo">
-                                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-                                                        </button>
-                                                        <button onClick={async () => {
+
+                                                <div className="flex items-center gap-gutter-xs shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleHistoryClick(task)}
+                                                        className="p-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-primary transition-colors"
+                                                        title="Ver Histórico / Logs"
+                                                        aria-label="Histórico"
+                                                    >
+                                                        <Clock className="w-4 h-4" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleEditClick(task)}
+                                                        className="p-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-primary transition-colors"
+                                                        title="Editar Veículo"
+                                                        aria-label="Editar"
+                                                    >
+                                                        <Pencil className="w-4 h-4" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={async () => {
                                                             const res = await getVeiculoByTaskIdAction(task.id);
                                                             if (res.success && res.data) {
                                                                 if (!res.data.design_state) {
@@ -572,74 +631,95 @@ export default function VeiculosPage() {
                                                             } else {
                                                                 alert("Veículo não encontrado no banco de dados.");
                                                             }
-                                                        }} className="p-1.5 text-green-400 hover:bg-green-500/20 rounded transition-colors" title="Refazer Design (Escolher Versão)">
-                                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v6h6"></path><path d="M21 12A9 9 0 0 0 6 5.3L3 8"></path><path d="M21 22v-6h-6"></path><path d="M3 12a9 9 0 0 0 15 6.7l3-2.7"></path></svg>
-                                                        </button>
-                                                  </div>
-                                                {task.assignees?.length > 0 && (
-                                                    <div className="flex -space-x-2">
-                                                        {task.assignees.map((a: any) => (
-                                                            <div key={a.id} className="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold border border-black text-white" style={{ backgroundColor: a.color || '#666' }} title={a.username}>
-                                                                {a.initials}
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                )}
+                                                        }}
+                                                        className="p-1.5 rounded text-light-on-surface-variant hover:bg-success-container hover:text-on-success-container transition-colors"
+                                                        title="Refazer Design (Escolher Versão)"
+                                                        aria-label="Refazer Design"
+                                                    >
+                                                        <RefreshCw className="w-4 h-4" />
+                                                    </button>
+
+                                                    {task.assignees?.length > 0 && (
+                                                        <div className="flex -space-x-1.5 ml-0.5">
+                                                            {task.assignees.map((a: any) => (
+                                                                <span
+                                                                    key={a.id}
+                                                                    className="w-7 h-7 rounded-full bg-light-primary-soft text-light-on-primary-soft border border-light-surface font-label text-label-sm flex items-center justify-center"
+                                                                    title={a.username}
+                                                                >
+                                                                    {a.initials}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
-                                            
-                                            <div className="pt-2 mt-auto">
-                                                <Label className="text-[10px] text-gray-400 mb-1 block uppercase tracking-wider">Status Atual (ClickUp)</Label>
-                                                <select 
-                                                    value={task.status} 
+
+                                            <label className="flex flex-col gap-gutter-xs mt-auto">
+                                                <span className="font-label text-label-sm text-light-on-surface-variant uppercase">
+                                                    Status Atual (ClickUp)
+                                                </span>
+                                                <select
+                                                    value={task.status}
                                                     onChange={(e) => handleStatusChange(task.id, e.target.value)}
-                                                    className="w-full text-xs bg-black/50 border border-white/5 rounded p-2 text-white outline-none cursor-pointer hover:bg-black transition-colors"
-                                                    style={{ borderLeft: `4px solid ${task.statusColor || '#666'}` }}
+                                                    className={`w-full px-gutter-sm py-1.5 rounded-lg border font-label text-label-sm outline-none cursor-pointer transition-colors ${getStatusSelectStyle(task.status)}`}
                                                 >
                                                     {statuses.map(s => (
-                                                        <option key={s.id} value={s.status}>{s.status.toUpperCase()}</option>
+                                                        <option key={s.id} value={s.status} className="bg-white text-slate-900">
+                                                            {s.status.toUpperCase()}
+                                                        </option>
                                                     ))}
                                                 </select>
-                                            </div>
-                                        </Card>
+                                            </label>
+                                        </article>
                                     );
                                 })
                             )}
-                        </div>
+                        </section>
                     )}
                 </div>
             )}
 
             {activeTab === "novo" && (
-                <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-4xl">
-                    <Card className="bg-zinc-900 border-white/10 shadow-xl overflow-hidden">
-                        <CardHeader className="bg-black/20 border-b border-white/5">
-                            <CardTitle className="text-white">Selecione o Cliente</CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-6">
-                            <select
-                                className="w-full bg-black/50 border border-white/10 rounded-md p-3 text-white outline-none focus:border-indigo-500"
-                                value={selectedClientId}
-                                onChange={(e) => setSelectedClientId(e.target.value)}
-                            >
-                                <option value="">-- Escolha um cliente --</option>
-                                {availableClients.filter(c => c.clienteAtivo !== false).map((c) => (
-                                    <option key={c.id} value={c.id}>{c.name}</option>
-                                ))}
-                            </select>
-                        </CardContent>
-                    </Card>
+                <div className="flex flex-col gap-gutter-lg animate-in fade-in duration-300">
+                    {/* Selecione o Cliente */}
+                    <section aria-label="Selecione o Cliente" className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+                        <label htmlFor="cliente-add-v1" className="flex flex-col gap-gutter-xs">
+                            <span className="font-title text-title-md text-light-on-surface">Selecione o Cliente</span>
+                            <span className="font-body text-body-sm text-light-on-surface-variant">
+                                Os veículos cadastrados serão vinculados ao estoque e layout deste cliente.
+                            </span>
+                        </label>
+                        <select
+                            id="cliente-add-v1"
+                            className="w-full max-w-xl px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
+                            value={selectedClientId}
+                            onChange={(e) => setSelectedClientId(e.target.value)}
+                        >
+                            <option value="">-- Escolha um cliente --</option>
+                            {availableClients.filter(c => c.clienteAtivo !== false).map((c) => (
+                                <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                        </select>
+                    </section>
 
                     {activeClient && (
-                        <Card className="bg-zinc-900 border-white/10 shadow-xl overflow-hidden mt-6">
-                            <CardHeader className="bg-black/20 border-b border-white/5 flex flex-row items-center justify-between">
-                                <CardTitle className="text-white">Preencha as Informações</CardTitle>
+                        <section aria-label="Preencha as Informações" className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+                            <div className="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant">
+                                <div className="flex flex-col gap-gutter-xs">
+                                    <h2 className="font-headline text-headline-md text-light-on-surface">Preencha as Informações</h2>
+                                    <p className="font-body text-body-sm text-light-on-surface-variant">
+                                        Informe os dados do veículo para gerar o anúncio e sincronizar com o GOS.
+                                    </p>
+                                </div>
+
                                 {activeClient.layouts && activeClient.layouts.length > 0 && (
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-xs text-muted-foreground uppercase font-bold">Layout:</span>
+                                    <label className="flex items-center gap-gutter-sm">
+                                        <span className="font-label text-label-sm text-light-on-surface-variant uppercase">Layout:</span>
                                         <select
                                             value={selectedLayoutId}
                                             onChange={(e) => setSelectedLayoutId(e.target.value)}
-                                            className="bg-black/60 border border-indigo-500/30 text-indigo-200 text-xs rounded px-2.5 py-1.5 focus:outline-none focus:border-indigo-400 font-semibold"
+                                            className="px-gutter-md py-gutter-xs rounded-lg bg-light-surface-container-low border border-light-outline-variant text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                                         >
                                             {activeClient.layouts.map((lay: any) => (
                                                 <option key={lay.id} value={lay.id}>
@@ -647,157 +727,215 @@ export default function VeiculosPage() {
                                                 </option>
                                             ))}
                                         </select>
-                                    </div>
+                                    </label>
                                 )}
-                            </CardHeader>
-                            <CardContent className="p-6">
-                                <div className="overflow-x-auto w-full pb-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
-                                    <div className="min-w-max flex flex-col gap-3">
-                                        <div className="flex items-center gap-3 px-3 text-sm font-medium text-gray-400 border-b border-white/5 pb-2">
-                                            {activeColumns.map((c: any) => c.name.toLowerCase() !== 'formato' && (c.type === 'text' || c.type === 'checkbox') && (
-                                                <div key={c.id} className="w-44 shrink-0">{c.name}</div>
-                                            ))}
-                                            {!activeColumns.some((col: any) => col.name.toLowerCase().includes('valor') || col.name.toLowerCase().includes('preço') || col.name.toLowerCase().includes('preco')) && (
-                                                <div className="w-32 shrink-0">Valor (ClickUp)</div>
-                                            )}
-                                            <div className="w-56 shrink-0">Observações - GOS</div>
-                                            <div className="w-24 shrink-0">Contém Vídeo?</div>
-                                            <div className="w-52 shrink-0">Fotos</div>
-                                            <div className="w-10 shrink-0"></div>
-                                        </div>
+                            </div>
 
-                                        {vehicles.map((v, i) => (
-                                            <div key={v.id} className="flex items-start gap-3 bg-black/20 p-3 rounded-lg border border-white/5 relative group hover:bg-black/30 transition-colors">
-                                                {activeColumns.map((c: any) => {
-                                                    if (c.name.toLowerCase() === 'formato') return null;
-                                                    if (c.type !== 'text' && c.type !== 'checkbox') return null;
-                                                    return (
-                                                        <div key={c.id} className="w-44 shrink-0">
-                                                            {c.type === "checkbox" ? (
-                                                                <div className="flex items-center gap-4 h-9">
-                                                                    <label className="flex items-center gap-2 cursor-pointer text-xs text-gray-300">
-                                                                        <input 
-                                                                            type="checkbox" 
-                                                                            className="w-4 h-4 rounded border-white/10 bg-black/50 text-indigo-600"
-                                                                            checked={(v.textFields[c.id] || "").includes("Stories")}
-                                                                            onChange={(e) => {
-                                                                                let current = v.textFields[c.id] ? v.textFields[c.id].split(', ') : [];
-                                                                                if (e.target.checked) { if (!current.includes("Stories")) current.push("Stories"); }
-                                                                                else { current = current.filter(x => x !== "Stories"); }
-                                                                                handleVehicleTextChange(v.id, c.id, current.join(', '));
-                                                                            }}
-                                                                        /> Stories
-                                                                    </label>
-                                                                    <label className="flex items-center gap-2 cursor-pointer text-xs text-gray-300">
-                                                                        <input 
-                                                                            type="checkbox" 
-                                                                            className="w-4 h-4 rounded border-white/10 bg-black/50 text-indigo-600"
-                                                                            checked={(v.textFields[c.id] || "").includes("Feed")}
-                                                                            onChange={(e) => {
-                                                                                let current = v.textFields[c.id] ? v.textFields[c.id].split(', ') : [];
-                                                                                if (e.target.checked) { if (!current.includes("Feed")) current.push("Feed"); }
-                                                                                else { current = current.filter(x => x !== "Feed"); }
-                                                                                handleVehicleTextChange(v.id, c.id, current.join(', '));
-                                                                            }}
-                                                                        /> Feed
-                                                                    </label>
-                                                                </div>
-                                                            ) : (
-                                                                <Input type="text" className="h-9 bg-black/50 text-xs border-white/10" value={v.textFields[c.id] || ''} onChange={(e) => handleVehicleTextChange(v.id, c.id, e.target.value)} placeholder={`${c.name}`} />
-                                                            )}
-                                                        </div>
-                                                    )
-                                                })}
-                                                
-                                                {!activeColumns.some((col: any) => col.name.toLowerCase().includes('valor') || col.name.toLowerCase().includes('preço') || col.name.toLowerCase().includes('preco')) && (
-                                                    <div className="w-32 shrink-0">
-                                                        <Input className="h-9 bg-black/50 text-xs border-white/10" value={v.extraValor} onChange={(e) => handleVehicleChange(v.id, 'extraValor', e.target.value)} placeholder="R$ 0,00" />
+                            {/* Formato em linha horizontal (todos os campos do veículo na mesma linha) */}
+                            <div className="overflow-x-auto w-full pb-3">
+                                <div className="min-w-max flex flex-col gap-3">
+                                    {/* Cabeçalho das colunas */}
+                                    <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-light-surface-container border border-light-outline-variant font-label text-label-sm text-light-on-surface-variant uppercase">
+                                        {activeColumns.map((c: any) =>
+                                            c.name.toLowerCase() !== 'formato' && (c.type === 'text' || c.type === 'checkbox') && (
+                                                <div key={c.id} className="w-44 shrink-0">{c.name}</div>
+                                            )
+                                        )}
+                                        {!activeColumns.some((col: any) => col.name.toLowerCase().includes('valor') || col.name.toLowerCase().includes('preço') || col.name.toLowerCase().includes('preco')) && (
+                                            <div className="w-36 shrink-0">Valor (ClickUp)</div>
+                                        )}
+                                        <div className="w-56 shrink-0">Observações - GOS</div>
+                                        <div className="w-28 shrink-0 text-center">Contém Vídeo?</div>
+                                        <div className="w-52 shrink-0">Fotos</div>
+                                        <div className="w-10 shrink-0"></div>
+                                    </div>
+
+                                    {/* Linhas de veículos */}
+                                    {vehicles.map((v, i) => (
+                                        <div
+                                            key={v.id}
+                                            className="flex items-start gap-3 bg-light-surface-container-low p-3 rounded-lg border border-light-outline-variant hover:border-light-primary/50 transition-colors"
+                                        >
+                                            {activeColumns.map((c: any) => {
+                                                if (c.name.toLowerCase() === 'formato') return null;
+                                                if (c.type !== 'text' && c.type !== 'checkbox') return null;
+                                                return (
+                                                    <div key={c.id} className="w-44 shrink-0">
+                                                        {c.type === "checkbox" ? (
+                                                            <div className="flex items-center gap-3 h-9 px-2.5 rounded-lg bg-light-surface border border-light-outline-variant">
+                                                                <label className="flex items-center gap-1.5 cursor-pointer text-body-sm text-light-on-surface">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        className="w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary"
+                                                                        checked={(v.textFields[c.id] || "").includes("Stories")}
+                                                                        onChange={(e) => {
+                                                                            let current = v.textFields[c.id] ? v.textFields[c.id].split(', ') : [];
+                                                                            if (e.target.checked) { if (!current.includes("Stories")) current.push("Stories"); }
+                                                                            else { current = current.filter(x => x !== "Stories"); }
+                                                                            handleVehicleTextChange(v.id, c.id, current.join(', '));
+                                                                        }}
+                                                                    />
+                                                                    Stories
+                                                                </label>
+                                                                <label className="flex items-center gap-1.5 cursor-pointer text-body-sm text-light-on-surface">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        className="w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary"
+                                                                        checked={(v.textFields[c.id] || "").includes("Feed")}
+                                                                        onChange={(e) => {
+                                                                            let current = v.textFields[c.id] ? v.textFields[c.id].split(', ') : [];
+                                                                            if (e.target.checked) { if (!current.includes("Feed")) current.push("Feed"); }
+                                                                            else { current = current.filter(x => x !== "Feed"); }
+                                                                            handleVehicleTextChange(v.id, c.id, current.join(', '));
+                                                                        }}
+                                                                    />
+                                                                    Feed
+                                                                </label>
+                                                            </div>
+                                                        ) : (
+                                                            <input
+                                                                type="text"
+                                                                className="w-full h-9 px-3 rounded-lg bg-light-surface border border-light-outline-variant text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
+                                                                value={v.textFields[c.id] || ''}
+                                                                onChange={(e) => handleVehicleTextChange(v.id, c.id, e.target.value)}
+                                                                placeholder={`${c.name}`}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+
+                                            {!activeColumns.some((col: any) => col.name.toLowerCase().includes('valor') || col.name.toLowerCase().includes('preço') || col.name.toLowerCase().includes('preco')) && (
+                                                <div className="w-36 shrink-0">
+                                                    <input
+                                                        type="text"
+                                                        className="w-full h-9 px-3 rounded-lg bg-light-surface border border-light-outline-variant text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
+                                                        value={v.extraValor}
+                                                        onChange={(e) => handleVehicleChange(v.id, 'extraValor', e.target.value)}
+                                                        placeholder="R$ 0,00"
+                                                    />
+                                                </div>
+                                            )}
+
+                                            <div className="w-56 shrink-0">
+                                                <input
+                                                    type="text"
+                                                    className="w-full h-9 px-3 rounded-lg bg-light-surface border border-light-outline-variant text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
+                                                    value={v.observacoesGOS}
+                                                    onChange={(e) => handleVehicleChange(v.id, 'observacoesGOS', e.target.value)}
+                                                    placeholder="Opcional..."
+                                                />
+                                            </div>
+
+                                            <div className="w-28 shrink-0 flex items-center justify-center h-9 bg-light-surface border border-light-outline-variant rounded-lg">
+                                                <label className="flex items-center gap-2 cursor-pointer text-body-sm text-light-on-surface w-full h-full justify-center select-none">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary"
+                                                        checked={v.contemVideo}
+                                                        onChange={(e) => handleVehicleChange(v.id, 'contemVideo', e.target.checked)}
+                                                    />
+                                                    <span>Sim</span>
+                                                </label>
+                                            </div>
+
+                                            <div className="w-52 shrink-0 flex flex-col gap-2">
+                                                <label className="h-9 w-full flex items-center justify-center bg-light-primary-soft hover:bg-light-secondary-container text-light-on-primary-soft rounded-lg border border-dashed border-light-primary cursor-pointer font-label text-label-sm transition-colors">
+                                                    <Upload className="w-3.5 h-3.5 mr-2" />
+                                                    {v.imageFiles.length > 0 ? `${v.imageFiles.length} foto(s)` : 'Anexar Fotos'}
+                                                    <input
+                                                        type="file"
+                                                        multiple
+                                                        accept="image/*"
+                                                        className="hidden"
+                                                        onChange={(e) => {
+                                                            if (e.target.files) handleVehicleImageChange(v.id, Array.from(e.target.files));
+                                                        }}
+                                                    />
+                                                </label>
+                                                {v.imageFiles.length > 0 && (
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {v.imageFiles.map((file, idx) => (
+                                                            <div key={idx} className="relative w-9 h-9 group/img">
+                                                                <img
+                                                                    src={URL.createObjectURL(file)}
+                                                                    alt={`Foto ${idx + 1}`}
+                                                                    className="w-full h-full object-cover rounded border border-light-outline-variant"
+                                                                />
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => removeVehicleImage(v.id, idx)}
+                                                                    className="absolute -top-1.5 -right-1.5 bg-light-error text-white rounded-full w-4 h-4 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity z-10 shadow"
+                                                                >
+                                                                    <X className="w-2.5 h-2.5" />
+                                                                </button>
+                                                            </div>
+                                                        ))}
                                                     </div>
                                                 )}
-
-                                                <div className="w-56 shrink-0">
-                                                    <Input className="h-9 bg-black/50 text-xs border-white/10" value={v.observacoesGOS} onChange={(e) => handleVehicleChange(v.id, 'observacoesGOS', e.target.value)} placeholder="Opcional..." />
-                                                </div>
-
-                                                <div className="w-24 shrink-0 flex items-center justify-center h-9 bg-black/30 border border-white/5 rounded">
-                                                    <label className="flex items-center gap-2 cursor-pointer text-xs text-gray-300 w-full h-full justify-center">
-                                                        <input type="checkbox" className="w-4 h-4 rounded border-white/10 bg-black/50 text-indigo-600 focus:ring-indigo-500" checked={v.contemVideo} onChange={(e) => handleVehicleChange(v.id, 'contemVideo', e.target.checked)} />
-                                                        Sim
-                                                    </label>
-                                                </div>
-
-                                                <div className="w-52 shrink-0 flex flex-col gap-2">
-                                                    <label className="h-9 w-full flex items-center justify-center bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 rounded border border-indigo-500/20 cursor-pointer text-xs font-semibold transition-colors">
-                                                        <Upload className="w-3 h-3 mr-2" /> {v.imageFiles.length > 0 ? `${v.imageFiles.length} foto(s)` : 'Anexar Fotos'}
-                                                        <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => {
-                                                            if (e.target.files) handleVehicleImageChange(v.id, Array.from(e.target.files));
-                                                        }} />
-                                                    </label>
-                                                    {v.imageFiles.length > 0 && (
-                                                        <div className="flex flex-wrap gap-1.5">
-                                                            {v.imageFiles.map((file, idx) => (
-                                                                <div key={idx} className="relative w-8 h-8 group/img">
-                                                                    <img src={URL.createObjectURL(file)} className="w-full h-full object-cover rounded shadow-sm border border-white/10" />
-                                                                    <button onClick={() => removeVehicleImage(v.id, idx)} className="absolute -top-1.5 -right-1.5 bg-red-500 hover:bg-red-600 rounded-full w-4 h-4 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity z-10 shadow-lg">
-                                                                        <X className="w-2.5 h-2.5 text-white"/>
-                                                                    </button>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                </div>
-
-                                                <div className="w-10 shrink-0 flex items-start justify-center pt-1">
-                                                    {vehicles.length > 1 && (
-                                                        <button onClick={() => removeVehicleRow(v.id)} className="p-2 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-all" title="Remover linha">
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-                                                </div>
                                             </div>
-                                        ))}
-                                    </div>
-                                    
-                                    <div className="mt-4 border-t border-white/5 pt-4">
-                                        <Button variant="outline" onClick={addVehicleRow} className="bg-white/5 border-white/10 hover:bg-white/10 text-white text-xs h-9 px-4">
-                                            <Plus className="w-4 h-4 mr-2" /> Adicionar Mais Um Veículo
-                                        </Button>
-                                    </div>
-                                </div>
 
-                                <div className="pt-6 border-t border-white/10">
-                                    <Button 
-                                        onClick={handleSave} 
-                                        disabled={isSaving}
-                                        variant="secondary"
-                                        className="w-full h-12 bg-gray-200 hover:bg-gray-300 text-indigo-900 text-lg font-bold shadow-lg transition-all active:scale-[0.98]"
-                                    >
-                                        {isSaving ? (
-                                            <Loader2 className="w-5 h-5 mr-2 animate-spin text-indigo-900" />
-                                        ) : (
-                                            <Save className="w-5 h-5 mr-2 text-indigo-900" />
-                                        )}
-                                        {isSaving ? "Salvando e Processando..." : "Salvar Veículo"}
-                                    </Button>
+                                            <div className="w-10 shrink-0 flex items-center justify-center h-9">
+                                                {vehicles.length > 1 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeVehicleRow(v.id)}
+                                                        className="p-2 text-light-on-surface-variant hover:text-light-error hover:bg-light-error-container rounded-lg transition-colors"
+                                                        title="Remover linha"
+                                                    >
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
-                            </CardContent>
-                        </Card>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-sm border-t border-light-outline-variant">
+                                <button
+                                    type="button"
+                                    onClick={addVehicleRow}
+                                    className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-lg bg-light-primary-soft text-light-on-primary-soft hover:bg-light-secondary-container font-label text-label-sm transition-colors duration-state-change"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    <span>Adicionar Mais Um Veículo</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={handleSave}
+                                    disabled={isSaving}
+                                    className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-lg bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg transition-colors duration-state-change disabled:opacity-60"
+                                >
+                                    {isSaving ? (
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                    ) : (
+                                        <Save className="w-4 h-4" />
+                                    )}
+                                    <span>{isSaving ? "Salvando e Processando..." : "Salvar Veículo"}</span>
+                                </button>
+                            </div>
+                        </section>
                     )}
                 </div>
-
             )}
 
-
+            {/* Modal Editar Veículo (V1 Light) */}
             {editingTask && (
-                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-                    <div className="bg-zinc-900 border border-white/10 rounded-xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto">
-                        <div className="flex justify-between items-center mb-4">
-                            <h2 className="text-xl font-bold text-white">Editar Veículo</h2>
-                            <button onClick={() => setEditingTask(null)} className="text-gray-400 hover:text-white"><X className="w-5 h-5"/></button>
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-light-surface border border-light-outline-variant rounded-xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+                        <div className="flex justify-between items-center pb-4 border-b border-light-outline-variant mb-4">
+                            <h2 className="font-headline text-headline-md text-light-on-surface">Editar Veículo</h2>
+                            <button onClick={() => setEditingTask(null)} className="text-light-on-surface-variant hover:text-light-on-surface p-1">
+                                <X className="w-5 h-5" />
+                            </button>
                         </div>
                         {editingVeiculo ? (
                             <div className="space-y-4">
-                                <p className="text-sm text-gray-400">Modifique os dados abaixo. As alterações serão salvas no banco de dados e refletidas na tarefa do ClickUp vinculada.</p>
+                                <p className="text-body-sm text-light-on-surface-variant">
+                                    Modifique os dados abaixo. As alterações serão salvas no banco de dados e refletidas na tarefa do ClickUp vinculada.
+                                </p>
 
                                 {(() => {
                                     const { versions } = extractDesignVersions(editingVeiculo.design_state, {
@@ -806,17 +944,17 @@ export default function VeiculosPage() {
                                     const latestVer = versions[versions.length - 1];
                                     if (!latestVer) return null;
                                     return (
-                                        <div className="bg-cyan-500/10 border border-cyan-500/30 rounded-lg p-3 text-xs text-cyan-200 space-y-1">
-                                            <div className="font-bold text-cyan-300">
+                                        <div className="bg-light-primary-soft border border-light-primary/30 rounded-lg p-3 text-body-sm text-light-on-primary-soft space-y-1">
+                                            <div className="font-label font-bold">
                                                 Última versão ativa: Versão {latestVer.versionNumber} ({latestVer.rowCount} {latestVer.rowCount === 1 ? "linha" : "linhas"})
                                             </div>
-                                            <p className="text-cyan-100/80">
+                                            <p className="text-xs text-light-on-primary-soft/80">
                                                 Edite aqui apenas uma vez: ao salvar, será criada automaticamente a <strong>Versão {latestVer.versionNumber + 1}</strong> aplicando os novos dados em todas as {latestVer.rowCount} {latestVer.rowCount === 1 ? "linha" : "linhas"} e mantendo as imagens da última geração.
                                             </p>
                                         </div>
                                     );
                                 })()}
-                                
+
                                 {Object.keys(editingVeiculo.dados || {})
                                     .filter((k) => {
                                         if (k.startsWith("_") || k === "clickup_status_updated") return false;
@@ -827,153 +965,165 @@ export default function VeiculosPage() {
                                     })
                                     .map(k => (
                                         <div key={k} className="space-y-1">
-                                            <Label className="text-gray-300">{k}</Label>
-                                            <Input 
-                                                value={editingVeiculo.dados[k] ?? ""} 
+                                            <Label className="font-label text-label-sm text-light-on-surface-variant">{k}</Label>
+                                            <Input
+                                                value={editingVeiculo.dados[k] ?? ""}
                                                 onChange={(e) => {
-                                                    const newDados = {...editingVeiculo.dados};
+                                                    const newDados = { ...editingVeiculo.dados };
                                                     newDados[k] = e.target.value;
-                                                    setEditingVeiculo({...editingVeiculo, dados: newDados});
+                                                    setEditingVeiculo({ ...editingVeiculo, dados: newDados });
                                                 }}
-                                                className="bg-black/50 border-white/10 text-white"
+                                                className="bg-light-surface-container-low border-light-outline-variant text-light-on-surface"
                                             />
                                         </div>
                                     ))}
 
-                                <div className="pt-4 flex justify-end gap-2 border-t border-white/10">
-                                    <Button variant="ghost" onClick={() => setEditingTask(null)} className="text-gray-400 hover:text-white">Cancelar</Button>
-                                    <Button onClick={handleSaveEdit} disabled={isSavingEdit} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-indigo-900 font-bold">
+                                <div className="pt-4 flex justify-end gap-2 border-t border-light-outline-variant">
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingTask(null)}
+                                        className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleSaveEdit}
+                                        disabled={isSavingEdit}
+                                        className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm font-semibold shadow-sm transition-colors disabled:opacity-50"
+                                    >
                                         {isSavingEdit ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                                         Salvar Alterações
-                                    </Button>
+                                    </button>
                                 </div>
                             </div>
                         ) : (
-                            <div className="flex flex-col items-center justify-center p-8 text-gray-400">
-                                <Loader2 className="w-8 h-8 animate-spin mb-2 text-indigo-500" />
-                                <p>Carregando dados do veículo...</p>
+                            <div className="flex flex-col items-center justify-center p-8 text-light-on-surface-variant">
+                                <Loader2 className="w-8 h-8 animate-spin mb-2 text-light-primary" />
+                                <p className="text-body-sm">Carregando dados do veículo...</p>
                             </div>
                         )}
                     </div>
                 </div>
             )}
 
+            {/* Modal Histórico do Veículo (V1 Light) */}
             {historyModalTask && (
-                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-                    <div className="bg-zinc-900 border border-white/10 rounded-xl p-6 max-w-xl w-full max-h-[85vh] flex flex-col shadow-2xl">
-                        <div className="flex justify-between items-start pb-4 border-b border-white/10 mb-4">
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-light-surface border border-light-outline-variant rounded-xl p-6 max-w-xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+                        <div className="flex justify-between items-start pb-4 border-b border-light-outline-variant mb-4">
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <History className="w-5 h-5 text-amber-400" />
-                                    <h2 className="text-lg font-bold text-white">Histórico do Veículo</h2>
+                                    <History className="w-5 h-5 text-light-primary" />
+                                    <h2 className="font-headline text-headline-md text-light-on-surface">Histórico do Veículo</h2>
                                 </div>
-                                <p className="text-xs text-gray-400 mt-1 line-clamp-1">{historyModalTask.name}</p>
+                                <p className="text-body-sm text-light-on-surface-variant mt-1 line-clamp-1">{historyModalTask.name}</p>
                             </div>
-                            <button onClick={() => setHistoryModalTask(null)} className="text-gray-400 hover:text-white p-1">
-                                <X className="w-5 h-5"/>
+                            <button onClick={() => setHistoryModalTask(null)} className="text-light-on-surface-variant hover:text-light-on-surface p-1">
+                                <X className="w-5 h-5" />
                             </button>
                         </div>
 
                         <div className="flex-1 overflow-y-auto pr-1 space-y-4">
                             {isLoadingHistory ? (
-                                <div className="flex flex-col items-center justify-center py-12 text-amber-400">
+                                <div className="flex flex-col items-center justify-center py-12 text-light-primary">
                                     <Loader2 className="w-8 h-8 animate-spin mb-3" />
-                                    <p className="text-sm text-gray-400">Consultando histórico do veículo...</p>
+                                    <p className="text-body-sm text-light-on-surface-variant">Consultando histórico do veículo...</p>
                                 </div>
                             ) : !historyVeiculo ? (
-                                <div className="text-center py-12 text-gray-400 space-y-2">
-                                    <AlertCircle className="w-8 h-8 mx-auto text-gray-500" />
-                                    <p className="text-sm">Veículo não encontrado no banco de dados local.</p>
+                                <div className="text-center py-12 text-light-on-surface-variant space-y-2">
+                                    <AlertCircle className="w-8 h-8 mx-auto text-light-outline" />
+                                    <p className="text-body-sm">Veículo não encontrado no banco de dados local.</p>
                                 </div>
                             ) : (!historyVeiculo.historico || !Array.isArray(historyVeiculo.historico) || historyVeiculo.historico.length === 0) ? (
-                                <div className="text-center py-12 text-gray-400 space-y-2">
-                                    <History className="w-8 h-8 mx-auto text-gray-600" />
-                                    <p className="text-sm text-gray-300 font-medium">Nenhum evento registrado ainda.</p>
-                                    <p className="text-xs text-gray-500">
+                                <div className="text-center py-12 text-light-on-surface-variant space-y-2">
+                                    <History className="w-8 h-8 mx-auto text-light-outline" />
+                                    <p className="text-body-md text-light-on-surface font-medium">Nenhum evento registrado ainda.</p>
+                                    <p className="text-body-sm">
                                         Criado em: {historyVeiculo.createdAt ? new Date(historyVeiculo.createdAt).toLocaleString('pt-BR') : 'Data não informada'}
                                     </p>
-                                    <p className="text-xs text-gray-500">
+                                    <p className="text-body-sm">
                                         Status de Artes: {historyVeiculo.design_state ? "Possui artes geradas" : "Nenhuma arte gerada ainda"}
                                     </p>
                                 </div>
                             ) : (
-                                <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-white/10">
+                                <div className="relative pl-6 space-y-5 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-light-outline-variant">
                                     {historyVeiculo.historico.slice().reverse().map((item: any, idx: number) => {
                                         const badgeConfig = (() => {
                                             switch (item.acao) {
                                                 case "CRIADO_MANUAL":
-                                                    return { bg: "bg-blue-500/20 text-blue-300 border-blue-500/30", dot: "bg-blue-500", label: "Criação Manual" };
+                                                    return { bg: "bg-light-primary-soft text-light-on-primary-soft border-light-primary/30", dot: "bg-light-primary", label: "Criação Manual" };
                                                 case "CRIADO_ESTOQUE":
                                                 case "CRIADO_ESTOQUE_API":
-                                                    return { bg: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30", dot: "bg-emerald-500", label: "Estoque API" };
+                                                    return { bg: "bg-success-container text-on-success-container border-success/30", dot: "bg-success", label: "Estoque API" };
                                                 case "IMPORTADO_TABELA":
-                                                    return { bg: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30", dot: "bg-indigo-500", label: "Importado p/ Tabela" };
+                                                    return { bg: "bg-light-secondary-container text-light-on-secondary-container border-light-primary/30", dot: "bg-light-primary-container", label: "Importado p/ Tabela" };
                                                 case "GERADO_IMAGEM":
-                                                    return { bg: "bg-purple-500/20 text-purple-300 border-purple-500/30", dot: "bg-purple-500", label: "Artes Geradas" };
+                                                    return { bg: "bg-purple-100 text-purple-800 border-purple-200", dot: "bg-purple-600", label: "Artes Geradas" };
                                                 case "REFEITO_IMAGEM":
-                                                    return { bg: "bg-amber-500/20 text-amber-300 border-amber-500/30", dot: "bg-amber-500", label: "Arte Refeita" };
+                                                    return { bg: "bg-warning-container text-on-warning-container border-warning/30", dot: "bg-warning", label: "Arte Refeita" };
                                                 case "EDITADO_DADOS":
-                                                    return { bg: "bg-cyan-500/20 text-cyan-300 border-cyan-500/30", dot: "bg-cyan-500", label: "Dados Editados" };
+                                                    return { bg: "bg-cyan-100 text-cyan-800 border-cyan-200", dot: "bg-cyan-600", label: "Dados Editados" };
                                                 default:
-                                                    return { bg: "bg-zinc-700 text-zinc-300 border-zinc-600", dot: "bg-zinc-400", label: item.acao || "Ação" };
+                                                    return { bg: "bg-light-surface-container text-light-on-surface-variant border-light-outline-variant", dot: "bg-light-outline", label: item.acao || "Ação" };
                                             }
                                         })();
 
                                         const dateStr = item.data ? new Date(item.data).toLocaleString('pt-BR') : 'Agora';
 
                                         return (
-                                            <div key={idx} className="relative group">
-                                                <div className={`absolute -left-[19px] top-1.5 w-3 h-3 rounded-full border-2 border-zinc-900 ${badgeConfig.dot}`} />
-                                                <div className="bg-zinc-800/60 border border-white/5 rounded-lg p-3 hover:border-white/10 transition-colors space-y-1.5">
+                                            <div key={idx} className="relative">
+                                                <div className={`absolute -left-[19px] top-1.5 w-3 h-3 rounded-full border-2 border-light-surface ${badgeConfig.dot}`} />
+                                                <div className="bg-light-surface-container-low border border-light-outline-variant rounded-lg p-3 space-y-1.5">
                                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${badgeConfig.bg}`}>
+                                                        <span className={`font-label text-[11px] font-semibold px-2 py-0.5 rounded-full border ${badgeConfig.bg}`}>
                                                             {badgeConfig.label}
                                                         </span>
-                                                        <span className="text-[11px] text-gray-400 font-mono">
+                                                        <span className="font-mono text-mono-sm text-light-on-surface-variant">
                                                             {dateStr}
                                                         </span>
                                                     </div>
-                                                    <h4 className="text-sm font-semibold text-white">{item.titulo}</h4>
+                                                    <h4 className="font-label text-label-lg text-light-on-surface">{item.titulo}</h4>
 
-                                                    {/* Visualização rica de Diferenças (Diff) */}
                                                     {item.metadata?.alteracoes && Array.isArray(item.metadata.alteracoes) && item.metadata.alteracoes.length > 0 ? (
-                                                        <div className="mt-2 space-y-1.5 bg-black/40 p-2.5 rounded border border-white/5 text-xs">
-                                                            <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-400 mb-1 flex items-center gap-1">
-                                                                <span>Campos modificados:</span>
+                                                        <div className="mt-2 space-y-1.5 bg-light-surface p-2.5 rounded border border-light-outline-variant text-xs">
+                                                            <div className="text-[10px] font-bold uppercase tracking-wider text-light-primary mb-1">
+                                                                Campos modificados:
                                                             </div>
                                                             {item.metadata.alteracoes.map((alt: any, aIdx: number) => (
-                                                                <div key={aIdx} className="grid grid-cols-1 sm:grid-cols-3 gap-1 py-1 border-b border-white/5 last:border-0 font-mono text-[11px]">
-                                                                    <span className="text-gray-400 font-sans font-medium">{alt.campo}:</span>
-                                                                    <span className="text-red-400/80 line-through truncate" title={alt.anterior}>{alt.anterior}</span>
-                                                                    <span className="text-emerald-400 font-bold truncate" title={alt.novo}>➔ {alt.novo}</span>
+                                                                <div key={aIdx} className="grid grid-cols-1 sm:grid-cols-3 gap-1 py-1 border-b border-light-outline-variant/50 last:border-0 font-mono text-[11px]">
+                                                                    <span className="text-light-on-surface-variant font-sans font-medium">{alt.campo}:</span>
+                                                                    <span className="text-light-error line-through truncate" title={alt.anterior}>{alt.anterior}</span>
+                                                                    <span className="text-success font-bold truncate" title={alt.novo}>➔ {alt.novo}</span>
                                                                 </div>
                                                             ))}
                                                         </div>
                                                     ) : item.metadata?.campos && Array.isArray(item.metadata.campos) && item.metadata.campos.length > 0 ? (
-                                                        /* Visualização rica de Campos preenchidos na geração/refazer */
-                                                        <div className="mt-2 space-y-1 bg-black/40 p-2.5 rounded border border-white/5 text-xs">
-                                                            <div className="text-[10px] font-bold uppercase tracking-wider text-purple-300 mb-1 flex items-center justify-between">
+                                                        <div className="mt-2 space-y-1 bg-light-surface p-2.5 rounded border border-light-outline-variant text-xs">
+                                                            <div className="text-[10px] font-bold uppercase tracking-wider text-light-primary mb-1 flex items-center justify-between">
                                                                 <span>Dados preenchidos no gerador:</span>
                                                                 {item.metadata.totalLinhas && (
-                                                                    <span className="text-gray-400 font-normal">Tabela: {item.metadata.totalLinhas} linha(s)</span>
+                                                                    <span className="text-light-on-surface-variant font-normal">Tabela: {item.metadata.totalLinhas} linha(s)</span>
                                                                 )}
                                                             </div>
-                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px] pt-1">
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 pt-1">
                                                                 {item.metadata.campos.map((c: any, cIdx: number) => (
-                                                                    <div key={cIdx} className="flex items-baseline justify-between gap-1 py-0.5 border-b border-white/5">
-                                                                        <span className="text-gray-400 truncate">{c.campo}:</span>
-                                                                        <span className="text-white font-medium truncate max-w-[150px]" title={c.valor}>{c.valor}</span>
+                                                                    <div key={cIdx} className="flex items-baseline justify-between gap-1 text-[11px] border-b border-light-outline-variant/50 py-0.5">
+                                                                        <span className="text-light-on-surface-variant truncate">{c.campo}:</span>
+                                                                        <span className="text-light-on-surface font-medium truncate max-w-[150px]" title={c.valor}>{c.valor}</span>
                                                                     </div>
                                                                 ))}
                                                             </div>
                                                         </div>
                                                     ) : item.detalhes ? (
-                                                        <p className="text-xs text-gray-300 whitespace-pre-wrap">{item.detalhes}</p>
+                                                        <p className="text-body-sm text-light-on-surface-variant whitespace-pre-wrap leading-relaxed">
+                                                            {item.detalhes}
+                                                        </p>
                                                     ) : null}
 
-                                                    <div className="pt-1 flex items-center text-[11px] text-gray-400">
-                                                        <span className="text-gray-500 mr-1">Por:</span>
-                                                        <span className="text-indigo-300 font-medium">{item.usuario || "Sistema"}</span>
+                                                    <div className="pt-1 flex items-center text-[11px] text-light-on-surface-variant">
+                                                        <span className="mr-1">Por:</span>
+                                                        <span className="text-light-primary font-semibold">{item.usuario || "Sistema"}</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -983,16 +1133,21 @@ export default function VeiculosPage() {
                             )}
                         </div>
 
-                        <div className="pt-4 border-t border-white/10 flex justify-end">
-                            <Button variant="ghost" onClick={() => setHistoryModalTask(null)} className="text-gray-300 hover:text-white">
+                        <div className="pt-4 border-t border-light-outline-variant flex justify-end">
+                            <button
+                                type="button"
+                                onClick={() => setHistoryModalTask(null)}
+                                className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                            >
                                 Fechar
-                            </Button>
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
 
             <RefazerVersionModal
+                theme="light"
                 isOpen={!!refazerModal}
                 onClose={() => setRefazerModal(null)}
                 vehicleTitle={refazerModal?.vehicleTitle || ""}
@@ -1004,7 +1159,6 @@ export default function VeiculosPage() {
                     window.location.href = targetUrl;
                 }}
             />
-
         </div>
     );
 }
@@ -1020,34 +1174,43 @@ function MultiSelectDropdown({ options, selected, onChange, placeholder, renderL
     };
     return (
         <div className="relative">
-            <div className="w-full bg-black/50 border border-white/10 rounded-md p-2 text-white flex justify-between items-center cursor-pointer select-none min-h-[42px]" onClick={() => setOpen(!open)}>
-                <span className="truncate text-sm">
+            <div
+                className="w-full bg-light-surface-container-low border border-light-outline-variant rounded-lg px-gutter-md py-gutter-sm text-light-on-surface flex justify-between items-center cursor-pointer select-none hover:border-light-primary transition-colors"
+                onClick={() => setOpen(!open)}
+            >
+                <span className="truncate text-body-sm">
                     {selected.length === 0 ? placeholder : `${selected.length} selecionado(s)`}
                 </span>
-                <span className="text-xs text-gray-400">▼</span>
+                <span className="text-xs text-light-on-surface-variant">▼</span>
             </div>
             {open && (
                 <>
                     <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-                    <div className="absolute top-full left-0 w-full mt-1 bg-zinc-800 border border-white/10 rounded-md shadow-2xl z-50 max-h-60 overflow-y-auto p-1 space-y-1">
-                        <div className="flex items-center gap-2 p-2 hover:bg-white/5 rounded cursor-pointer transition-colors" onClick={() => { onChange([]); setOpen(false); }}>
-                            <input type="checkbox" checked={selected.length === 0} readOnly className="pointer-events-none w-4 h-4 rounded border-white/20 bg-black/50 text-indigo-500 focus:ring-indigo-500" />
-                            <span className="text-sm text-gray-200">Todos</span>
+                    <div className="absolute top-full left-0 w-full mt-1 bg-light-surface border border-light-outline-variant rounded-lg shadow-xl z-50 max-h-60 overflow-y-auto p-1 space-y-0.5">
+                        <div
+                            className="flex items-center gap-2 p-2 hover:bg-light-primary-soft rounded-md cursor-pointer transition-colors"
+                            onClick={() => { onChange([]); setOpen(false); }}
+                        >
+                            <input type="checkbox" checked={selected.length === 0} readOnly className="pointer-events-none w-4 h-4 rounded border-light-outline-variant text-light-primary" />
+                            <span className="text-body-sm text-light-on-surface font-medium">Todos</span>
                         </div>
                         {options.map((opt: any, i: number) => {
                             const val = typeof valueKey === 'function' ? valueKey(opt) : opt[valueKey];
                             const label = renderLabel(opt);
                             return (
-                                <div key={i} className="flex items-center gap-2 p-2 hover:bg-white/5 rounded cursor-pointer transition-colors" onClick={() => toggleOpt(val)}>
-                                    <input type="checkbox" checked={selected.includes(val)} readOnly className="pointer-events-none w-4 h-4 rounded border-white/20 bg-black/50 text-indigo-500 focus:ring-indigo-500" />
-                                    <span className="text-sm text-gray-200 truncate">{label}</span>
+                                <div
+                                    key={i}
+                                    className="flex items-center gap-2 p-2 hover:bg-light-primary-soft rounded-md cursor-pointer transition-colors"
+                                    onClick={() => toggleOpt(val)}
+                                >
+                                    <input type="checkbox" checked={selected.includes(val)} readOnly className="pointer-events-none w-4 h-4 rounded border-light-outline-variant text-light-primary" />
+                                    <span className="text-body-sm text-light-on-surface truncate">{label}</span>
                                 </div>
                             );
                         })}
                     </div>
                 </>
             )}
-
         </div>
     );
 }

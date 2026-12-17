@@ -321,22 +321,64 @@ export async function deleteLayoutClientAction(id: string) {
 
 // --- Users (Table: usuarios) ---
 export async function registerUserAction(userData: any) {
-    const { error } = await supabase
-        .from("usuarios")
-        .insert([userData]);
+    try {
+        const dbPayload: any = {
+            email: String(userData.email || "").trim().toLowerCase(),
+            password: userData.password,
+            role: userData.role || "common",
+            name: userData.name || null,
+            permissoes: Array.isArray(userData.permissions) ? userData.permissions : null,
+        };
+        const { error } = await supabase
+            .from("usuarios")
+            .insert([dbPayload]);
 
-    if (error) throw error;
-    return { success: true };
+        if (error) throw error;
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message || "Erro ao cadastrar usuário." };
+    }
+}
+
+export async function updateUserAction(
+    email: string,
+    updates: { name?: string; role?: string; password?: string; permissions?: string[] | null }
+) {
+    try {
+        const dbUpdates: Record<string, any> = {};
+        if (updates.name !== undefined) dbUpdates.name = updates.name;
+        if (updates.role !== undefined) dbUpdates.role = updates.role;
+        if (updates.password !== undefined && updates.password.trim() !== "") {
+            dbUpdates.password = updates.password;
+        }
+        if (updates.permissions !== undefined) {
+            dbUpdates.permissoes = updates.permissions;
+        }
+
+        const { error } = await supabase
+            .from("usuarios")
+            .update(dbUpdates)
+            .eq("email", email);
+
+        if (error) throw error;
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message || "Erro ao atualizar usuário." };
+    }
 }
 
 export async function removeUserAction(email: string) {
-    const { error } = await supabase
-        .from("usuarios")
-        .delete()
-        .eq("email", email);
+    try {
+        const { error } = await supabase
+            .from("usuarios")
+            .delete()
+            .eq("email", email);
 
-    if (error) throw error;
-    return { success: true };
+        if (error) throw error;
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message || "Erro ao remover usuário." };
+    }
 }
 
 export async function updateConfiguracoesGeraisAction(config: any) {

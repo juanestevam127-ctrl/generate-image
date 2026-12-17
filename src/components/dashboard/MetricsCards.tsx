@@ -10,9 +10,9 @@ interface MetricsCardsProps {
 export default function MetricsCards({ stats, isLoading, selectedClient }: MetricsCardsProps) {
     if (isLoading) {
         return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md">
                 {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="bg-gray-800 rounded-xl p-6 border border-gray-700 animate-pulse h-32"></div>
+                    <div key={i} className="bg-light-surface rounded-md p-gutter-lg border border-light-outline-variant animate-pulse h-36" />
                 ))}
             </div>
         );
@@ -23,57 +23,56 @@ export default function MetricsCards({ stats, isLoading, selectedClient }: Metri
     const cards = [
         {
             title: 'Total de Artes',
-            value: stats.total.toLocaleString(),
+            value: stats.total.toLocaleString('pt-BR'),
             subValue: 'Geradas no período',
             icon: ImageIcon,
-            color: 'text-blue-400',
-            bgConfig: 'bg-blue-400/10',
+            iconClass: 'text-light-primary',
+            bgConfig: 'bg-light-primary-soft',
+            valueClass: 'font-display text-display-lg text-light-on-surface tabular-nums',
         },
         {
             title: 'Feed (Quadrado)',
-            value: stats.feed.toLocaleString(),
+            value: stats.feed.toLocaleString('pt-BR'),
             subValue: `${stats.percentFeed}% do total`,
             icon: Layers,
-            color: 'text-purple-400',
-            bgConfig: 'bg-purple-400/10',
+            iconClass: 'text-light-on-secondary-container',
+            bgConfig: 'bg-light-secondary-container',
+            valueClass: 'font-display text-display-lg text-light-primary tabular-nums',
         },
         {
             title: 'Stories (Vertical)',
-            value: stats.stories.toLocaleString(),
+            value: stats.stories.toLocaleString('pt-BR'),
             subValue: `${stats.percentStories}% do total`,
             icon: Activity,
-            color: 'text-pink-400',
-            bgConfig: 'bg-pink-400/10',
+            iconClass: 'text-light-secondary',
+            bgConfig: 'bg-light-surface-container',
+            valueClass: 'font-display text-display-lg text-light-on-surface tabular-nums',
         },
         {
             title: 'Média Diária',
-            // Assuming naive average over selected period logic handled elsewhere or simple approx
-            // For now just showing a placeholder or generic calculation if we had day count.
-            // Let's replace this with "Cliente Ativo" if All Clients, or just general info.
-            value: selectedClient ? 'N/A' : 'Top Performance',
+            value: selectedClient ? 'Foco' : 'Top Performance',
             subValue: selectedClient ? 'Focado neste cliente' : 'Rankings disponíveis',
             icon: selectedClient ? TrendingUp : Users,
-            color: 'text-green-400',
-            bgConfig: 'bg-green-400/10',
+            iconClass: 'text-on-success-container',
+            bgConfig: 'bg-success-container',
+            valueClass: 'font-headline text-headline-lg text-light-on-surface',
         },
     ];
 
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <section aria-label="Indicadores principais de geração" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md">
             {cards.map((card, idx) => (
-                <div key={idx} className="bg-gray-800 rounded-xl p-5 border border-gray-700 hover:border-gray-600 transition-all">
-                    <div className="flex justify-between items-start">
-                        <div>
-                            <p className="text-sm font-medium text-gray-400">{card.title}</p>
-                            <h3 className="text-2xl font-bold text-white mt-2">{card.value}</h3>
-                            <p className="text-xs text-gray-500 mt-1">{card.subValue}</p>
-                        </div>
-                        <div className={`p-2.5 rounded-lg ${card.bgConfig}`}>
-                            <card.icon className={`w-5 h-5 ${card.color}`} />
+                <article key={idx} className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm shadow-xs">
+                    <div className="flex items-center justify-between gap-gutter-sm">
+                        <span className="font-label text-label-sm text-light-on-surface-variant uppercase">{card.title}</span>
+                        <div className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${card.bgConfig}`}>
+                            <card.icon className={`w-4 h-4 ${card.iconClass}`} />
                         </div>
                     </div>
-                </div>
+                    <p className={card.valueClass}>{card.value}</p>
+                    <p className="font-body text-body-sm text-light-on-surface-variant">{card.subValue}</p>
+                </article>
             ))}
-        </div>
+        </section>
     );
 }

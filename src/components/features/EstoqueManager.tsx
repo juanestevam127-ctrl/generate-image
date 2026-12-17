@@ -563,65 +563,82 @@ export function EstoqueManager() {
     const unimportedCount = filteredVehicles.filter(v => !importedTracking[String(v.vehicleExternalKey)]).length;
 
     return (
-        <div className="space-y-6">
-            <Card className="bg-slate-900 border-slate-800">
-                <CardHeader>
-                    <CardTitle className="text-lg text-slate-100 flex items-center gap-2">
-                        <Car className="w-5 h-5 text-indigo-400" />
-                        Sincronizar Estoque Integrado
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {integratedClients.length === 0 ? (
-                        <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg text-amber-200 text-sm flex gap-2">
-                            <Info className="w-4 h-4 mt-0.5 shrink-0" />
-                            <p>Nenhum cliente possui integração de estoque configurada. Vá em Configurações Gerais - Gerenciar Clientes e adicione as credenciais de integração.</p>
+        <div className="flex flex-col gap-gutter-lg animate-in fade-in duration-300">
+            {/* Page Header + Sync Bar */}
+            <header className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+                    <div className="flex items-center gap-gutter-md">
+                        <div className="w-11 h-11 rounded-md bg-light-primary-soft text-light-primary flex items-center justify-center shrink-0">
+                            <Car className="w-5 h-5" />
                         </div>
-                    ) : (
-                        <div className="flex flex-col md:flex-row gap-4 items-end">
-                            <div className="flex-1 w-full">
-                                <label className="block text-sm font-medium mb-1 text-slate-300">Cliente</label>
-                                <select 
-                                    className="flex h-10 w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
-                                    value={selectedClientId}
-                                    onChange={(e) => {
-                                        setSelectedClientId(e.target.value);
-                                        setVehicles([]);
-                                        setSelectedKeys([]);
-                                        setImportedTracking({});
-                                    }}
-                                >
-                                    <option value="">Selecione um cliente...</option>
-                                    {integratedClients.map(c => (
-                                        <option key={c.id} value={c.id}>{c.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <Button 
-                                onClick={handleSync} 
-                                disabled={!selectedClientId || isLoading}
-                                className="!bg-indigo-600 hover:!bg-indigo-700 !text-white w-full md:w-auto h-10"
+                        <div className="flex flex-col gap-gutter-xs">
+                            <h1 className="font-headline text-headline-lg text-light-on-surface">
+                                Estoque dos Clientes
+                            </h1>
+                            <p className="font-body text-body-md text-light-on-surface-variant">
+                                Sincronize o estoque integrado da loja e importe veículos para produção e disparo.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                {integratedClients.length === 0 ? (
+                    <div className="p-4 bg-warning-container border border-warning/30 rounded-lg text-on-warning-container text-body-sm flex gap-2">
+                        <Info className="w-4 h-4 mt-0.5 shrink-0" />
+                        <p>
+                            Nenhum cliente possui integração de estoque configurada. Vá em Configurações Gerais - Gerenciar Clientes e adicione as credenciais de integração.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-end gap-gutter-md">
+                        <label htmlFor="select-cliente-estoque" className="flex-1 min-w-[260px] flex flex-col gap-gutter-xs">
+                            <span className="font-label text-label-sm text-light-on-surface-variant">
+                                Sincronizar Estoque Integrado — Cliente
+                            </span>
+                            <select
+                                id="select-cliente-estoque"
+                                className="w-full px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
+                                value={selectedClientId}
+                                onChange={(e) => {
+                                    setSelectedClientId(e.target.value);
+                                    setVehicles([]);
+                                    setSelectedKeys([]);
+                                    setImportedTracking({});
+                                }}
                             >
-                                {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
-                                Sincronizar Estoque
-                            </Button>
-                        </div>
-                    )}
+                                <option value="">Selecione um cliente...</option>
+                                {integratedClients.map(c => (
+                                    <option key={c.id} value={c.id}>{c.name}</option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <button
+                            type="button"
+                            onClick={handleSync}
+                            disabled={!selectedClientId || isLoading}
+                            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:opacity-50 w-full md:w-auto"
+                        >
+                            {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                            <span>Sincronizar Estoque</span>
+                        </button>
+                    </div>
+                )}
 
                     {activeClient?.integracaoTipo === "OLX" && (
-                        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-blue-500/30 bg-blue-950/40 px-4 py-3 text-xs">
+                        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50/80 px-4 py-3 text-xs">
                             <div className="flex flex-col gap-0.5">
-                                <span className="font-bold text-blue-200">
+                                <span className="font-bold text-blue-950">
                                     Estoque OLX em Cache (atualizado automaticamente às 05:00)
                                 </span>
-                                <span className="text-blue-300/90">
+                                <span className="text-blue-800">
                                     {olxUltimaAtualizacao
                                         ? `Última atualização: ${new Date(olxUltimaAtualizacao).toLocaleString("pt-BR")}`
                                         : "Ainda não foi sincronizado nenhuma vez."}
                                     {olxStatusSync === "atualizando" && " • Atualização em andamento..."}
                                 </span>
                             </div>
-                            <Button
+                            <button
                                 type="button"
                                 disabled={isTriggeringOlx || olxStatusSync === "atualizando"}
                                 onClick={async () => {
@@ -640,298 +657,285 @@ export function EstoqueManager() {
                                         setIsTriggeringOlx(false);
                                     }
                                 }}
-                                className="bg-blue-600 hover:bg-blue-500 text-white shrink-0"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-bold shadow-xs transition-colors disabled:opacity-60 shrink-0"
                             >
                                 {(isTriggeringOlx || olxStatusSync === "atualizando") ? (
-                                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                 ) : (
-                                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                                    <RefreshCw className="w-3.5 h-3.5" />
                                 )}
-                                {olxStatusSync === "atualizando"
-                                    ? "Atualizando na OLX (10-20 min)..."
-                                    : "Não encontrou o veículo? Atualizar estoque"}
-                            </Button>
+                                <span>
+                                    {olxStatusSync === "atualizando"
+                                        ? "Atualizando na OLX (10-20 min)..."
+                                        : "Não encontrou o veículo? Atualizar estoque"}
+                                </span>
+                            </button>
                         </div>
                     )}
-                    
-                    {error && (
-                        <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded text-sm">
-                            {error}
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
+
+                {error && (
+                    <div className="p-3 bg-light-error-container border border-light-error/30 text-light-on-error-container rounded-lg text-body-sm">
+                        {error}
+                    </div>
+                )}
+            </header>
 
             {vehicles.length > 0 && (
-                <div className="space-y-4">
-                    {/* Toolbar Superior */}
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                        <div className="flex items-center gap-3">
-                            <h2 className="text-lg font-bold text-slate-200">
-                                Veículos no Estoque ({filteredVehicles.length})
-                            </h2>
+                <section aria-label="Veículos no Estoque" className="bg-light-surface border border-light-outline-variant rounded-md overflow-hidden flex flex-col">
+                    {/* Toolbar */}
+                    <div className="p-gutter-md border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+                        <div className="flex items-center gap-gutter-sm">
+                            <h2 className="font-title text-title-md text-light-on-surface">Veículos no Estoque</h2>
+                            <span className="px-gutter-sm py-0.5 rounded-full bg-light-primary-soft text-light-on-primary-soft font-label text-label-sm tabular-nums">
+                                {filteredVehicles.length}
+                            </span>
                             {selectedKeys.length > 0 && (
-                                <span className="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs px-2.5 py-1 rounded-full font-semibold">
+                                <span className="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm tabular-nums">
                                     {selectedKeys.length} selecionado(s)
                                 </span>
                             )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3">
-                            {/* Campo de Busca */}
-                            <div className="relative min-w-[220px]">
-                                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                                <Input 
-                                    placeholder="Buscar por modelo, marca..." 
+                        <div className="flex flex-wrap items-center gap-gutter-sm">
+                            <div className="relative min-w-[240px]">
+                                <Search className="w-4 h-4 text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="search"
+                                    placeholder="Buscar por modelo, marca..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="bg-slate-800 border-slate-700 pl-9 text-xs text-white h-9"
+                                    className="w-full pl-10 pr-gutter-md py-1.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                                 />
                             </div>
 
-                            {/* Botão de Selecionar Todos Disponíveis */}
-                            <Button 
-                                variant="outline"
-                                size="sm"
+                            <button
+                                type="button"
                                 onClick={toggleSelectAll}
-                                className="border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs h-9"
+                                className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-primary font-label text-label-sm transition-colors duration-state-change"
                             >
                                 {selectedKeys.length === unimportedCount && unimportedCount > 0 ? (
-                                    <CheckSquare className="w-4 h-4 mr-1.5 text-indigo-400" />
+                                    <CheckSquare className="w-4 h-4 text-light-primary" />
                                 ) : (
-                                    <Square className="w-4 h-4 mr-1.5 text-slate-400" />
+                                    <Square className="w-4 h-4 text-light-primary" />
                                 )}
-                                Selecionar Disponíveis ({unimportedCount})
-                            </Button>
+                                <span>Selecionar Disponíveis ({unimportedCount})</span>
+                            </button>
 
-                            {/* Botão de Importação em Lote */}
                             {selectedKeys.length > 0 && (
-                                <Button 
-                                    size="sm"
+                                <button
+                                    type="button"
                                     onClick={() => {
                                         const selectedVehiclesList = vehicles.filter(v => selectedKeys.includes(String(v.vehicleExternalKey)));
                                         openImportModal(selectedVehiclesList);
                                     }}
-                                    className="!bg-indigo-600 hover:!bg-indigo-700 !text-white text-xs h-9 font-semibold shadow-lg shadow-indigo-600/20"
+                                    className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-lg bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm transition-colors duration-state-change"
                                 >
-                                    <UploadCloud className="w-4 h-4 mr-1.5" />
-                                    Importar Selecionados ({selectedKeys.length})
-                                </Button>
+                                    <UploadCloud className="w-4 h-4" />
+                                    <span>Importar Selecionados ({selectedKeys.length})</span>
+                                </button>
                             )}
                         </div>
                     </div>
 
-                    {/* LISTAGEM EM LINHAS (Estilo Windows Explorer / Lista Moderna) */}
-                    <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm">
-                                <thead className="bg-slate-800/60 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                                    <tr>
-                                        <th className="py-3 px-3 w-10 text-center">
-                                            <input 
-                                                type="checkbox"
-                                                checked={selectedKeys.length === unimportedCount && unimportedCount > 0}
-                                                onChange={toggleSelectAll}
-                                                className="w-4 h-4 rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
-                                            />
-                                        </th>
-                                        <th className="py-3 px-3 w-16">Foto</th>
-                                        <th className="py-3 px-4">Veículo / Modelo</th>
-                                        <th className="py-3 px-4">Ano</th>
-                                        <th className="py-3 px-4">Km</th>
-                                        <th className="py-3 px-4">Preço</th>
-                                        <th className="py-3 px-4">Placa</th>
-                                        <th className="py-3 px-4">Status ClickUp</th>
-                                        <th className="py-3 px-4 text-right">Ação</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-800/60">
-                                    {filteredVehicles.map((v, idx) => {
-                                        const vKey = String(v.vehicleExternalKey || idx);
-                                        const pictures = parsePictures(v.pictureJs);
-                                        const principalPic = pictures.find((p: any) => p.Principal === "true") || pictures[0];
-                                        const isImported = !!importedTracking[vKey];
-                                        const tracking = importedTracking[vKey];
-                                        const isSelected = selectedKeys.includes(vKey);
+                    {/* Table */}
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead className="bg-light-surface-container border-b border-light-outline-variant">
+                                <tr>
+                                    <th scope="col" className="px-gutter-md py-gutter-sm w-10">
+                                        <input
+                                            type="checkbox"
+                                            aria-label="Selecionar todos"
+                                            checked={selectedKeys.length === unimportedCount && unimportedCount > 0}
+                                            onChange={toggleSelectAll}
+                                            className="w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary cursor-pointer"
+                                        />
+                                    </th>
+                                    <th scope="col" className="px-gutter-sm py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">Foto</th>
+                                    <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">Veículo / Modelo</th>
+                                    <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">Ano</th>
+                                    <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">KM</th>
+                                    <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">Preço</th>
+                                    <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">Placa</th>
+                                    <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm">ClickUp</th>
+                                    <th scope="col" className="px-gutter-md py-gutter-sm text-light-on-surface-variant uppercase font-label text-label-sm text-right">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-light-outline-variant">
+                                {filteredVehicles.map((v, idx) => {
+                                    const vKey = String(v.vehicleExternalKey || idx);
+                                    const pictures = parsePictures(v.pictureJs);
+                                    const principalPic = pictures.find((p: any) => p.Principal === "true") || pictures[0];
+                                    const isImported = !!importedTracking[vKey];
+                                    const tracking = importedTracking[vKey];
+                                    const isSelected = selectedKeys.includes(vKey);
 
-                                        return (
-                                            <tr 
-                                                key={vKey} 
-                                                className={cn(
-                                                    "hover:bg-slate-800/40 transition-colors cursor-pointer group",
-                                                    isSelected && "bg-indigo-950/20 hover:bg-indigo-950/30"
-                                                )}
-                                                onClick={() => setSelectedVehicle(v)}
-                                            >
-                                                {/* Checkbox */}
-                                                <td className="py-3 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                                                    <input 
-                                                        type="checkbox"
-                                                        disabled={isImported}
-                                                        checked={isSelected}
-                                                        onChange={() => toggleSelectVehicle(vKey)}
-                                                        className={cn(
-                                                            "w-4 h-4 rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0 focus:ring-offset-0",
-                                                            isImported ? "opacity-30 cursor-not-allowed" : "cursor-pointer"
-                                                        )}
-                                                    />
-                                                </td>
+                                    return (
+                                        <tr
+                                            key={vKey}
+                                            className={cn(
+                                                "hover:bg-light-primary-soft transition-colors duration-state-change cursor-pointer group",
+                                                isSelected && "bg-light-primary-soft/80"
+                                            )}
+                                            onClick={() => setSelectedVehicle(v)}
+                                        >
+                                            <td className="px-gutter-md py-gutter-md" onClick={(e) => e.stopPropagation()}>
+                                                <input
+                                                    type="checkbox"
+                                                    disabled={isImported}
+                                                    checked={isSelected}
+                                                    onChange={() => toggleSelectVehicle(vKey)}
+                                                    className={cn(
+                                                        "w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary",
+                                                        isImported ? "opacity-30 cursor-not-allowed" : "cursor-pointer"
+                                                    )}
+                                                />
+                                            </td>
 
-                                                {/* Thumbnail */}
-                                                <td className="py-3 px-3">
-                                                    <div className="w-14 h-10 rounded-md overflow-hidden bg-slate-800 border border-slate-700 relative shrink-0">
-                                                        {principalPic ? (
-                                                            <img 
-                                                                src={principalPic.Link} 
-                                                                alt="" 
-                                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
-                                                            />
-                                                        ) : (
-                                                            <div className="w-full h-full flex items-center justify-center text-slate-600">
-                                                                <ImageIcon className="w-4 h-4" />
-                                                            </div>
-                                                        )}
-                                                        {pictures.length > 0 && (
-                                                            <span className="absolute bottom-0.5 right-0.5 bg-black/70 text-[9px] px-1 rounded text-white font-medium">
-                                                                {pictures.length}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </td>
-
-                                                {/* Modelo / Marca */}
-                                                <td className="py-3 px-4">
-                                                    <div className="flex flex-col">
-                                                        <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">
-                                                            {v.markName || "N/A"}
+                                            <td className="px-gutter-sm py-gutter-md">
+                                                <div className="relative w-14 h-11 rounded overflow-hidden border border-light-outline-variant bg-light-surface-container shrink-0">
+                                                    {principalPic ? (
+                                                        <img
+                                                            src={principalPic.Link}
+                                                            alt={`${v.markName} ${v.modelName}`}
+                                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                                        />
+                                                    ) : (
+                                                        <div className="w-full h-full flex items-center justify-center text-light-outline">
+                                                            <ImageIcon className="w-4 h-4" />
+                                                        </div>
+                                                    )}
+                                                    {pictures.length > 0 && (
+                                                        <span className="absolute bottom-0 right-0 px-gutter-xs bg-navy-rail text-light-on-primary font-mono text-[10px] leading-4 tabular-nums">
+                                                            {pictures.length}
                                                         </span>
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="text-sm font-semibold text-slate-100 group-hover:text-indigo-300 transition-colors">
-                                                                {v.modelName}
-                                                            </span>
-                                                            {v._estoqueStatus && (
-                                                                <span className={cn(
-                                                                    "text-[10px] uppercase font-bold px-1.5 py-0.5 rounded",
-                                                                    v._estoqueStatus === "ativo" 
-                                                                        ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" 
-                                                                        : "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                                                                )}>
-                                                                    {v._estoqueStatus}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        {v.versionName && v.versionName !== v.modelName && (
-                                                            <span className="text-xs text-slate-400 line-clamp-1 max-w-xs">
-                                                                {v.versionName}
+                                                    )}
+                                                </div>
+                                            </td>
+
+                                            <td className="px-gutter-md py-gutter-md">
+                                                <div className="flex flex-col">
+                                                    <span className="font-label text-label-sm text-light-primary uppercase">
+                                                        {v.markName || "N/A"}
+                                                    </span>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-label text-label-lg text-light-on-surface">
+                                                            {v.modelName}
+                                                        </span>
+                                                        {v._estoqueStatus && (
+                                                            <span
+                                                                className={cn(
+                                                                    "text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-full",
+                                                                    v._estoqueStatus === "ativo"
+                                                                        ? "bg-success-container text-on-success-container"
+                                                                        : "bg-warning-container text-on-warning-container"
+                                                                )}
+                                                            >
+                                                                {v._estoqueStatus}
                                                             </span>
                                                         )}
                                                     </div>
-                                                </td>
-
-                                                {/* Ano */}
-                                                <td className="py-3 px-4 font-medium text-slate-300 whitespace-nowrap">
-                                                    {v.year || "—"}
-                                                </td>
-
-                                                {/* Km */}
-                                                <td className="py-3 px-4 text-slate-300 whitespace-nowrap text-xs">
-                                                    {v.km ? `${v.km.toLocaleString('pt-BR')} km` : "0 km"}
-                                                </td>
-
-                                                {/* Preço */}
-                                                <td className="py-3 px-4 font-bold text-emerald-400 whitespace-nowrap">
-                                                    {v.saleValue ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v.saleValue) : "Sob consulta"}
-                                                </td>
-
-                                                {/* Placa */}
-                                                <td className="py-3 px-4 text-xs font-mono text-slate-400 uppercase whitespace-nowrap">
-                                                    {v.plate && v.plate !== "N/A" ? v.plate : (v.finalPlate ? `Final ${v.finalPlate}` : "—")}
-                                                </td>
-
-                                                {/* Status no ClickUp */}
-                                                <td className="py-3 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                                                    {isImported ? (
-                                                        <div 
-                                                            onClick={(e) => openLinkModal(v, e)}
-                                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-indigo-500/10 border-indigo-500/20 text-indigo-300 hover:bg-indigo-500/20 cursor-pointer transition-colors group/status"
-                                                            title="Clique para alterar ou desvincular a tarefa do ClickUp"
-                                                        >
-                                                            <span 
-                                                                className="w-2 h-2 rounded-full shrink-0" 
-                                                                style={{ backgroundColor: tracking.statusColor || "#6366f1" }}
-                                                            />
-                                                            <span className="capitalize">{tracking.status}</span>
-                                                            <span className="text-[10px] text-slate-400 font-mono">#{tracking.taskId}</span>
-                                                            <LinkIcon className="w-3 h-3 ml-0.5 opacity-0 group-hover/status:opacity-100 transition-opacity text-indigo-400" />
-                                                        </div>
-                                                    ) : (
-                                                        <button
-                                                            onClick={(e) => openLinkModal(v, e)}
-                                                            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-indigo-400 transition-colors py-1 px-2 rounded-md hover:bg-slate-800 border border-transparent hover:border-slate-700"
-                                                            title="Vincular este veículo a uma tarefa existente no ClickUp"
-                                                        >
-                                                            <LinkIcon className="w-3.5 h-3.5 text-slate-500" />
-                                                            <span>Vincular tarefa</span>
-                                                        </button>
+                                                    {v.versionName && v.versionName !== v.modelName && (
+                                                        <span className="font-body text-body-sm text-light-on-surface-variant line-clamp-1 max-w-xs">
+                                                            {v.versionName}
+                                                        </span>
                                                     )}
-                                                </td>
+                                                </div>
+                                            </td>
 
-                                                {/* Botão de Ação */}
-                                                <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                                                    {isImported ? (
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            className="border-slate-700 bg-slate-800 text-slate-400 text-xs h-8 cursor-default opacity-60"
-                                                            disabled
-                                                        >
-                                                            <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-400" />
-                                                            Importado
-                                                        </Button>
-                                                    ) : (
-                                                        <Button
-                                                            size="sm"
-                                                            onClick={() => openImportModal([v])}
-                                                            className="!bg-indigo-600 hover:!bg-indigo-700 !text-white text-xs h-8 font-medium shadow-sm"
-                                                        >
-                                                            <UploadCloud className="w-3.5 h-3.5 mr-1" />
-                                                            Importar
-                                                        </Button>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+                                            <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-on-surface tabular-nums whitespace-nowrap">
+                                                {v.year || "—"}
+                                            </td>
+
+                                            <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">
+                                                {v.km ? `${v.km.toLocaleString('pt-BR')} km` : "0 km"}
+                                            </td>
+
+                                            <td className="px-gutter-md py-gutter-md font-label text-label-lg text-on-success-container tabular-nums whitespace-nowrap">
+                                                {v.saleValue ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v.saleValue) : "Sob consulta"}
+                                            </td>
+
+                                            <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-on-surface-variant uppercase tabular-nums whitespace-nowrap">
+                                                {v.plate && v.plate !== "N/A" ? v.plate : (v.finalPlate ? `Final ${v.finalPlate}` : "—")}
+                                            </td>
+
+                                            <td className="px-gutter-sm py-gutter-md min-w-[140px] whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                                {isImported ? (
+                                                    <div
+                                                        onClick={(e) => openLinkModal(v, e)}
+                                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-label-sm border bg-light-primary-soft border-light-primary/30 text-light-on-primary-soft hover:bg-light-secondary-container cursor-pointer transition-colors group/status"
+                                                        title="Clique para alterar ou desvincular a tarefa do ClickUp"
+                                                    >
+                                                        <span
+                                                            className="w-2 h-2 rounded-full shrink-0"
+                                                            style={{ backgroundColor: tracking.statusColor || "#0037B0" }}
+                                                        />
+                                                        <span className="capitalize">{tracking.status}</span>
+                                                        <span className="text-[10px] font-mono opacity-75">#{tracking.taskId}</span>
+                                                        <LinkIcon className="w-3 h-3 ml-0.5 opacity-0 group-hover/status:opacity-100 transition-opacity text-light-primary" />
+                                                    </div>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => openLinkModal(v, e)}
+                                                        className="inline-flex items-center gap-gutter-xs text-light-on-surface-variant hover:text-light-primary font-label text-label-sm transition-colors"
+                                                        title="Vincular este veículo a uma tarefa existente no ClickUp"
+                                                    >
+                                                        <LinkIcon className="w-3.5 h-3.5" />
+                                                        <span>Vincular tarefa</span>
+                                                    </button>
+                                                )}
+                                            </td>
+
+                                            <td className="px-gutter-md py-gutter-md text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                                {isImported ? (
+                                                    <span className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-lg bg-success-container text-on-success-container font-label text-label-sm">
+                                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                                        <span>Importado</span>
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openImportModal([v])}
+                                                        className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-lg bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm transition-colors duration-state-change"
+                                                    >
+                                                        <UploadCloud className="w-3.5 h-3.5" />
+                                                        <span>Importar</span>
+                                                    </button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
                     </div>
-                </div>
+                </section>
             )}
 
-            {/* MODAL DE IMPORTAÇÃO (Formato em Linha Horizontal idêntico ao Adicionar Veículo) */}
+            {/* MODAL DE IMPORTAÇÃO */}
             <Modal
+                theme="light"
                 isOpen={importModalOpen}
                 onClose={() => !isImporting && setImportModalOpen(false)}
                 title={`Importar ${vehiclesToImport.length} veículo(s) para o ClickUp`}
                 className="max-w-6xl w-[95vw]"
             >
-                <div className="space-y-5 pt-2">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-indigo-500/10 border border-indigo-500/20 rounded-lg text-xs text-indigo-300">
+                <div className="space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-light-primary-soft border border-light-primary/25 rounded-lg text-xs text-light-on-primary-soft">
                         <div className="flex items-start gap-2.5">
-                            <Info className="w-4 h-4 shrink-0 mt-0.5 text-indigo-400" />
+                            <Info className="w-4 h-4 shrink-0 mt-0.5 text-light-primary" />
                             <div>
                                 <p className="font-semibold mb-0.5">Mapeamento em Linhas por Veículo</p>
-                                <p className="text-indigo-300/80">
+                                <p className="text-light-on-primary-soft/80">
                                     Preencha ou revise as informações nas colunas abaixo. Cada linha possui seu próprio campo de <strong>Observações</strong> e a opção individual <strong>Contém Vídeo</strong>.
                                 </p>
                             </div>
                         </div>
 
-                        {/* Seletor de Layout para Importação */}
                         {activeClient?.layouts && activeClient.layouts.length > 0 && (
-                            <div className="flex items-center gap-2 shrink-0 bg-slate-900/80 border border-indigo-500/30 px-3 py-1.5 rounded-md">
-                                <label className="text-xs font-semibold text-indigo-200 whitespace-nowrap">
+                            <div className="flex items-center gap-2 shrink-0 bg-light-surface border border-light-outline-variant px-3 py-1.5 rounded-lg">
+                                <label className="text-xs font-semibold text-light-on-surface whitespace-nowrap">
                                     Layout:
                                 </label>
                                 <select
@@ -941,7 +945,7 @@ export function EstoqueManager() {
                                         setSelectedLayoutId(newLayoutId);
                                         recomputeInitialFields(vehiclesToImport, newLayoutId);
                                     }}
-                                    className="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs text-white focus:ring-1 focus:ring-indigo-500 outline-none"
+                                    className="bg-light-surface-container-low border border-light-outline-variant rounded px-2.5 py-1 text-xs text-light-on-surface focus:ring-1 focus:ring-light-primary outline-none"
                                 >
                                     <option value="">Padrão (Colunas do Cliente)</option>
                                     {activeClient.layouts.map(lay => (
@@ -954,10 +958,8 @@ export function EstoqueManager() {
                         )}
                     </div>
 
-                    {/* Tabela Horizontal de Linhas */}
-                    <div className="overflow-x-auto w-full pb-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent max-h-[60vh]">
+                    <div className="overflow-x-auto w-full pb-4 max-h-[60vh]">
                         <div className="min-w-max flex flex-col gap-2.5">
-                            {/* Cabeçalho das Colunas */}
                             {(() => {
                                 const targetLayout = activeClient?.layouts?.find(l => l.id === selectedLayoutId);
                                 const currentCols = (targetLayout && targetLayout.columns && targetLayout.columns.length > 0)
@@ -965,7 +967,7 @@ export function EstoqueManager() {
                                     : (activeClient?.columns || []);
 
                                 return (
-                                    <div className="flex items-center gap-3 px-3 text-xs font-semibold text-slate-400 border-b border-white/10 pb-2">
+                                    <div className="flex items-center gap-3 px-3 text-xs font-semibold text-light-on-surface-variant border-b border-light-outline-variant pb-2">
                                         <div className="w-16 shrink-0">Foto</div>
                                         {currentCols.map((c: any) => {
                                             if (c.name.toLowerCase() === 'formato') return null;
@@ -985,7 +987,6 @@ export function EstoqueManager() {
                                 );
                             })()}
 
-                            {/* Linhas de Veículos */}
                             {vehiclesToImport.map((v) => {
                                 const vKey = String(v.vehicleExternalKey);
                                 const pics = parsePictures(v.pictureJs);
@@ -998,29 +999,27 @@ export function EstoqueManager() {
                                     : (activeClient?.columns || []);
 
                                 return (
-                                    <div 
-                                        key={vKey} 
-                                        className="flex items-center gap-3 bg-slate-800/40 p-2.5 rounded-lg border border-slate-700/50 hover:bg-slate-800/70 transition-colors"
+                                    <div
+                                        key={vKey}
+                                        className="flex items-center gap-3 bg-light-surface-container-low p-2.5 rounded-lg border border-light-outline-variant hover:border-light-primary/50 transition-colors"
                                     >
-                                        {/* Foto / Miniatura */}
                                         <div className="w-16 shrink-0 flex items-center justify-center">
-                                            <div className="w-14 h-10 rounded overflow-hidden bg-slate-900 border border-slate-700 relative shrink-0">
+                                            <div className="w-14 h-10 rounded overflow-hidden bg-light-surface border border-light-outline-variant relative shrink-0">
                                                 {principalPic ? (
                                                     <img src={principalPic.Link} alt="" className="w-full h-full object-cover" />
                                                 ) : (
-                                                    <div className="w-full h-full flex items-center justify-center text-slate-600">
+                                                    <div className="w-full h-full flex items-center justify-center text-light-outline">
                                                         <ImageIcon className="w-3.5 h-3.5" />
                                                     </div>
                                                 )}
                                                 {pics.length > 0 && (
-                                                    <span className="absolute bottom-0 right-0 bg-black/70 text-[9px] px-1 rounded-tl text-white">
+                                                    <span className="absolute bottom-0 right-0 bg-navy-rail text-[9px] px-1 rounded-tl text-white font-mono">
                                                         {pics.length}
                                                     </span>
                                                 )}
                                             </div>
                                         </div>
 
-                                        {/* Colunas do layout ou do cliente */}
                                         {currentCols.map((c: any) => {
                                             if (c.name.toLowerCase() === 'formato') return null;
                                             if (c.type !== 'text' && c.type !== 'checkbox') return null;
@@ -1028,11 +1027,11 @@ export function EstoqueManager() {
                                             return (
                                                 <div key={c.id} className="w-44 shrink-0">
                                                     {c.type === "checkbox" ? (
-                                                        <div className="flex items-center gap-3 h-9 px-2 bg-slate-900/60 border border-slate-700/60 rounded">
-                                                            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-slate-300">
-                                                                <input 
-                                                                    type="checkbox" 
-                                                                    className="w-3.5 h-3.5 rounded border-slate-700 bg-slate-800 text-indigo-600"
+                                                        <div className="flex items-center gap-3 h-9 px-2 bg-light-surface border border-light-outline-variant rounded">
+                                                            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-light-on-surface">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    className="w-3.5 h-3.5 rounded border-light-outline-variant text-light-primary"
                                                                     checked={(fields[c.id] || "").includes("Stories")}
                                                                     onChange={(e) => {
                                                                         let current = fields[c.id] ? fields[c.id].split(', ') : [];
@@ -1046,10 +1045,10 @@ export function EstoqueManager() {
                                                                     }}
                                                                 /> Stories
                                                             </label>
-                                                            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-slate-300">
-                                                                <input 
-                                                                    type="checkbox" 
-                                                                    className="w-3.5 h-3.5 rounded border-slate-700 bg-slate-800 text-indigo-600"
+                                                            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-light-on-surface">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    className="w-3.5 h-3.5 rounded border-light-outline-variant text-light-primary"
                                                                     checked={(fields[c.id] || "").includes("Feed")}
                                                                     onChange={(e) => {
                                                                         let current = fields[c.id] ? fields[c.id].split(', ') : [];
@@ -1065,66 +1064,63 @@ export function EstoqueManager() {
                                                             </label>
                                                         </div>
                                                     ) : (
-                                                        <Input 
-                                                            type="text" 
-                                                            className="h-9 bg-slate-900 border-slate-700 text-xs text-white" 
-                                                            value={fields[c.id] || ''} 
+                                                        <Input
+                                                            type="text"
+                                                            className="h-9 bg-light-surface border-light-outline-variant text-xs text-light-on-surface"
+                                                            value={fields[c.id] || ''}
                                                             onChange={(e) => {
                                                                 const val = e.target.value;
                                                                 setCustomTextFields(prev => ({
                                                                     ...prev,
                                                                     [vKey]: { ...prev[vKey], [c.id]: val }
                                                                 }));
-                                                            }} 
-                                                            placeholder={`${c.name}`} 
+                                                            }}
+                                                            placeholder={`${c.name}`}
                                                         />
                                                     )}
                                                 </div>
                                             );
                                         })}
 
-                                        {/* Valor extra (caso o cliente/layout não tenha coluna de valor) */}
                                         {!currentCols.some((col: any) => col.name.toLowerCase().includes('valor') || col.name.toLowerCase().includes('preço') || col.name.toLowerCase().includes('preco')) && (
                                             <div className="w-32 shrink-0">
-                                                <Input 
-                                                    className="h-9 bg-slate-900 border-slate-700 text-xs text-white" 
-                                                    value={fields["_extraValor"] || ''} 
+                                                <Input
+                                                    className="h-9 bg-light-surface border-light-outline-variant text-xs text-light-on-surface"
+                                                    value={fields["_extraValor"] || ''}
                                                     onChange={(e) => {
                                                         const val = e.target.value;
                                                         setCustomTextFields(prev => ({
                                                             ...prev,
                                                             [vKey]: { ...prev[vKey], _extraValor: val }
                                                         }));
-                                                    }} 
-                                                    placeholder="R$ 0,00" 
+                                                    }}
+                                                    placeholder="R$ 0,00"
                                                 />
                                             </div>
                                         )}
 
-                                        {/* Observações - GOS por linha */}
                                         <div className="w-56 shrink-0">
-                                            <Input 
-                                                className="h-9 bg-slate-900 border-slate-700 text-xs text-white" 
-                                                value={importObservacoesMap[vKey] || ''} 
+                                            <Input
+                                                className="h-9 bg-light-surface border-light-outline-variant text-xs text-light-on-surface"
+                                                value={importObservacoesMap[vKey] || ''}
                                                 onChange={(e) => {
                                                     const val = e.target.value;
                                                     setImportObservacoesMap(prev => ({ ...prev, [vKey]: val }));
-                                                }} 
-                                                placeholder="Observações GOS..." 
+                                                }}
+                                                placeholder="Observações GOS..."
                                             />
                                         </div>
 
-                                        {/* Contém Vídeo por linha */}
-                                        <div className="w-24 shrink-0 flex items-center justify-center h-9 bg-slate-900/60 border border-slate-700/60 rounded">
-                                            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-slate-300 w-full h-full justify-center select-none">
-                                                <input 
-                                                    type="checkbox" 
-                                                    className="w-4 h-4 rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0 focus:ring-offset-0 cursor-pointer" 
-                                                    checked={!!importContemVideoMap[vKey]} 
+                                        <div className="w-24 shrink-0 flex items-center justify-center h-9 bg-light-surface border border-light-outline-variant rounded">
+                                            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-light-on-surface w-full h-full justify-center select-none">
+                                                <input
+                                                    type="checkbox"
+                                                    className="w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-0 cursor-pointer"
+                                                    checked={!!importContemVideoMap[vKey]}
                                                     onChange={(e) => {
                                                         const checked = e.target.checked;
                                                         setImportContemVideoMap(prev => ({ ...prev, [vKey]: checked }));
-                                                    }} 
+                                                    }}
                                                 />
                                                 Sim
                                             </label>
@@ -1135,20 +1131,20 @@ export function EstoqueManager() {
                         </div>
                     </div>
 
-                    {/* Rodapé / Botão de Confirmação */}
-                    <div className="flex justify-end gap-3 pt-2 border-t border-slate-800">
-                        <Button 
-                            variant="outline" 
+                    <div className="flex justify-end gap-3 pt-3 border-t border-light-outline-variant">
+                        <button
+                            type="button"
                             onClick={() => setImportModalOpen(false)}
                             disabled={isImporting}
-                            className="border-slate-700 text-slate-300 hover:bg-slate-800"
+                            className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors disabled:opacity-50"
                         >
                             Cancelar
-                        </Button>
-                        <Button 
+                        </button>
+                        <button
+                            type="button"
                             onClick={handleExecuteImport}
                             disabled={isImporting}
-                            className="!bg-indigo-600 hover:!bg-indigo-700 !text-white font-semibold"
+                            className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm font-semibold shadow-sm transition-colors disabled:opacity-50"
                         >
                             {isImporting ? (
                                 <>
@@ -1161,54 +1157,56 @@ export function EstoqueManager() {
                                     Confirmar Importação ({vehiclesToImport.length})
                                 </>
                             )}
-                        </Button>
+                        </button>
                     </div>
                 </div>
             </Modal>
 
-            {/* MODAL DE DETALHES DO VEÍCULO (Ao clicar na linha) */}
+            {/* MODAL DE DETALHES DO VEÍCULO */}
             {selectedVehicle && (
                 <Modal
+                    theme="light"
                     isOpen={!!selectedVehicle}
                     onClose={() => setSelectedVehicle(null)}
                     title={`${selectedVehicle.markName} ${selectedVehicle.modelName}`}
-                    className="max-w-4xl h-[90vh]"
+                    className="max-w-4xl"
                 >
-                    <div className="flex flex-col h-full space-y-6 overflow-y-auto pr-2 custom-scrollbar pb-10">
-                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-800/50 p-4 rounded-lg border border-slate-700/50">
+                    <div className="flex flex-col space-y-6 pb-4">
+                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-light-surface-container-low p-4 rounded-lg border border-light-outline-variant">
                             <div>
-                                <h2 className="text-2xl font-bold text-white mb-1">
+                                <h2 className="font-display text-2xl font-bold text-on-success-container mb-1 tabular-nums">
                                     {selectedVehicle.saleValue ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(selectedVehicle.saleValue) : "Sob consulta"}
                                 </h2>
-                                <p className="text-slate-300 font-medium text-sm mb-0.5">
+                                <p className="text-light-on-surface font-medium text-sm mb-0.5">
                                     {selectedVehicle.versionName}
                                 </p>
-                                <p className="text-slate-400 text-xs">
-                                    {selectedVehicle.year} - {selectedVehicle.km?.toLocaleString('pt-BR')} km - {selectedVehicle.color}
+                                <p className="text-light-on-surface-variant text-xs font-mono">
+                                    {selectedVehicle.year} • {selectedVehicle.km?.toLocaleString('pt-BR')} km • {selectedVehicle.color}
                                 </p>
                             </div>
-                            
-                            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+
+                            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
                                 {!importedTracking[String(selectedVehicle.vehicleExternalKey)] ? (
-                                    <Button 
+                                    <button
+                                        type="button"
                                         onClick={() => openImportModal([selectedVehicle])}
-                                        className="!bg-indigo-600 hover:!bg-indigo-700 !text-white w-full md:w-auto font-semibold shadow-md"
+                                        className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white w-full md:w-auto font-label text-label-sm font-semibold shadow-sm transition-colors"
                                     >
                                         <UploadCloud className="w-4 h-4 mr-2" />
                                         Importar Veículo
-                                    </Button>
+                                    </button>
                                 ) : (
-                                    <div className="px-3 py-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-300 flex items-center gap-2">
-                                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                    <div className="px-3 py-2 rounded-lg bg-success-container text-on-success-container text-xs font-label font-semibold flex items-center gap-2">
+                                        <CheckCircle2 className="w-4 h-4" />
                                         <span>ClickUp: #{importedTracking[String(selectedVehicle.vehicleExternalKey)].taskId}</span>
                                     </div>
                                 )}
 
-                                <Button 
+                                <button
+                                    type="button"
                                     onClick={() => handleDownloadImages(parsePictures(selectedVehicle.pictureJs))}
                                     disabled={isDownloading || parsePictures(selectedVehicle.pictureJs).length === 0}
-                                    variant="outline"
-                                    className="border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 w-full md:w-auto"
+                                    className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white w-full md:w-auto font-label text-label-sm font-semibold shadow-sm transition-colors disabled:opacity-50"
                                 >
                                     {isDownloading ? (
                                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -1216,36 +1214,35 @@ export function EstoqueManager() {
                                         <Download className="w-4 h-4 mr-2" />
                                     )}
                                     Baixar Fotos ({parsePictures(selectedVehicle.pictureJs).length})
-                                </Button>
+                                </button>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            <div className="bg-slate-800/50 p-3 rounded-lg border border-slate-700/50">
-                                <p className="text-xs text-slate-400 mb-1">Câmbio</p>
-                                <p className="text-sm font-semibold text-slate-200">{selectedVehicle.transmissionName || "N/A"}</p>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div className="bg-light-surface-container-low p-3 rounded-lg border border-light-outline-variant">
+                                <p className="font-label text-label-sm text-light-on-surface-variant mb-1">Câmbio</p>
+                                <p className="text-sm font-semibold text-light-on-surface">{selectedVehicle.transmissionName || "N/A"}</p>
                             </div>
-                            <div className="bg-slate-800/50 p-3 rounded-lg border border-slate-700/50">
-                                <p className="text-xs text-slate-400 mb-1">Combustível</p>
-                                <p className="text-sm font-semibold text-slate-200">{selectedVehicle.fuelName || "N/A"}</p>
+                            <div className="bg-light-surface-container-low p-3 rounded-lg border border-light-outline-variant">
+                                <p className="font-label text-label-sm text-light-on-surface-variant mb-1">Combustível</p>
+                                <p className="text-sm font-semibold text-light-on-surface">{selectedVehicle.fuelName || "N/A"}</p>
                             </div>
-                            <div className="bg-slate-800/50 p-3 rounded-lg border border-slate-700/50">
-                                <p className="text-xs text-slate-400 mb-1">Placa / Final</p>
-                                <p className="text-sm font-semibold text-slate-200">{selectedVehicle.plate || (selectedVehicle.finalPlate ? `Final ${selectedVehicle.finalPlate}` : "N/A")}</p>
+                            <div className="bg-light-surface-container-low p-3 rounded-lg border border-light-outline-variant">
+                                <p className="font-label text-label-sm text-light-on-surface-variant mb-1">Placa / Final</p>
+                                <p className="text-sm font-semibold text-light-on-surface font-mono">{selectedVehicle.plate || (selectedVehicle.finalPlate ? `Final ${selectedVehicle.finalPlate}` : "N/A")}</p>
                             </div>
-                            <div className="bg-slate-800/50 p-3 rounded-lg border border-slate-700/50">
-                                <p className="text-xs text-slate-400 mb-1">Categoria</p>
-                                <p className="text-sm font-semibold text-slate-200">{selectedVehicle.subCategoryName || "N/A"}</p>
+                            <div className="bg-light-surface-container-low p-3 rounded-lg border border-light-outline-variant">
+                                <p className="font-label text-label-sm text-light-on-surface-variant mb-1">Categoria</p>
+                                <p className="text-sm font-semibold text-light-on-surface">{selectedVehicle.subCategoryName || "N/A"}</p>
                             </div>
                         </div>
 
-                        {/* Opcionais / Itens */}
                         {parseItems(selectedVehicle.itemJs).length > 0 && (
                             <div>
-                                <h3 className="text-sm font-bold text-slate-300 mb-2">Opcionais do Veículo</h3>
+                                <h3 className="font-title text-sm font-bold text-light-on-surface mb-2">Opcionais do Veículo</h3>
                                 <div className="flex flex-wrap gap-2">
                                     {parseItems(selectedVehicle.itemJs).map((item: any, idx: number) => (
-                                        <span key={idx} className="bg-slate-800/80 border border-slate-700 text-slate-300 text-xs px-2.5 py-1.5 rounded-md">
+                                        <span key={idx} className="bg-light-surface-container border border-light-outline-variant text-light-on-surface text-xs px-2.5 py-1 rounded-full">
                                             {typeof item === 'string' ? item : (item.value || item.Descricao || item.name || item.descricao || JSON.stringify(item))}
                                         </span>
                                     ))}
@@ -1255,43 +1252,44 @@ export function EstoqueManager() {
 
                         {selectedVehicle.description && (
                             <div>
-                                <h3 className="text-sm font-bold text-slate-300 mb-2">Descrição do Anúncio</h3>
-                                <div className="bg-slate-800/30 p-4 rounded-lg text-sm text-slate-400 whitespace-pre-wrap border border-slate-700/30">
+                                <h3 className="font-title text-sm font-bold text-light-on-surface mb-2">Descrição do Anúncio</h3>
+                                <div className="bg-light-surface-container-low p-4 rounded-lg text-sm text-light-on-surface-variant whitespace-pre-wrap border border-light-outline-variant">
                                     {selectedVehicle.description}
                                 </div>
                             </div>
                         )}
 
                         <div>
-                            <h3 className="text-sm font-bold text-slate-300 mb-3 flex items-center">
-                                <ImageIcon className="w-4 h-4 mr-2 text-indigo-400" />
+                            <h3 className="font-title text-sm font-bold text-light-on-surface mb-3 flex items-center">
+                                <ImageIcon className="w-4 h-4 mr-2 text-light-primary" />
                                 Galeria de Imagens
                             </h3>
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                                 {parsePictures(selectedVehicle.pictureJs).map((pic: any, i: number) => (
-                                    <div key={i} className="aspect-[4/3] rounded-md overflow-hidden bg-slate-900 border border-slate-700 relative group">
-                                        <img 
-                                            src={pic.Link} 
-                                            alt={`Foto ${i + 1}`} 
+                                    <div key={i} className="aspect-[4/3] rounded-md overflow-hidden bg-light-surface-container border border-light-outline-variant relative group">
+                                        <img
+                                            src={pic.Link}
+                                            alt={`Foto ${i + 1}`}
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                         />
-                                        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <Button
-                                                size="icon"
-                                                className="h-8 w-8 !bg-indigo-600 hover:!bg-indigo-700 !text-white shadow-lg"
+                                        <div className="absolute top-2 right-2 opacity-90 group-hover:opacity-100 transition-opacity">
+                                            <button
+                                                type="button"
+                                                title="Baixar esta foto"
+                                                className="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white shadow-md transition-colors disabled:opacity-50"
                                                 onClick={() => downloadSingleImage(pic.Link, i)}
                                                 disabled={downloadingSingle === i}
                                             >
                                                 {downloadingSingle === i ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                                            </Button>
+                                            </button>
                                         </div>
-                                        <div className="absolute bottom-1 right-1 bg-black/60 px-1.5 py-0.5 rounded text-[10px] text-white">
+                                        <div className="absolute bottom-1 right-1 bg-navy-rail/90 px-1.5 py-0.5 rounded text-[10px] font-mono text-white">
                                             {i + 1}
                                         </div>
                                     </div>
                                 ))}
                                 {parsePictures(selectedVehicle.pictureJs).length === 0 && (
-                                    <div className="col-span-full py-8 text-center text-slate-500 text-sm">
+                                    <div className="col-span-full py-8 text-center text-light-on-surface-variant text-sm">
                                         Nenhuma imagem disponível para este veículo.
                                     </div>
                                 )}
@@ -1304,69 +1302,70 @@ export function EstoqueManager() {
             {/* MODAL PARA VINCULAR TAREFA DO CLICKUP */}
             {linkModalVehicle && (
                 <Modal
+                    theme="light"
                     isOpen={!!linkModalVehicle}
                     onClose={() => !isLinking && setLinkModalVehicle(null)}
                     title="Vincular Tarefa do ClickUp"
                     className="max-w-md"
                 >
-                    <div className="space-y-4 pt-2">
-                        <div className="p-3 bg-slate-800/60 rounded-lg border border-slate-700/60 text-xs text-slate-300 space-y-1">
-                            <p className="font-bold text-white text-sm">
+                    <div className="space-y-4">
+                        <div className="p-3 bg-light-surface-container-low rounded-lg border border-light-outline-variant text-xs space-y-1">
+                            <p className="font-bold text-light-on-surface text-sm">
                                 {linkModalVehicle.markName} {linkModalVehicle.modelName}
                             </p>
-                            <p className="text-slate-400">
+                            <p className="text-light-on-surface-variant font-mono">
                                 {linkModalVehicle.year} • {linkModalVehicle.km ? `${linkModalVehicle.km.toLocaleString('pt-BR')} km` : '0 km'} • {linkModalVehicle.plate || 'Sem placa'}
                             </p>
-                            <p className="text-emerald-400 font-semibold pt-1">
+                            <p className="text-on-success-container font-bold pt-1">
                                 {linkModalVehicle.saleValue ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(linkModalVehicle.saleValue) : 'Sob consulta'}
                             </p>
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                            <label className="block font-label text-label-sm text-light-on-surface mb-1.5">
                                 ID da Tarefa do ClickUp ou Link da Tarefa
                             </label>
-                            <Input 
+                            <Input
                                 placeholder="Ex: 86akrwxt9 ou https://app.clickup.com/t/..."
                                 value={manualTaskIdInput}
                                 onChange={(e) => setManualTaskIdInput(e.target.value)}
-                                className="bg-slate-900 border-slate-700 text-white text-sm h-10"
+                                className="bg-light-surface-container-low border-light-outline-variant text-light-on-surface text-sm h-10"
                                 autoFocus
                             />
-                            <p className="text-[11px] text-slate-500 mt-1">
+                            <p className="text-[11px] text-light-on-surface-variant mt-1">
                                 Você pode colar apenas o ID da tarefa (ex: 86akrwxt9) ou o link completo do ClickUp.
                             </p>
                         </div>
 
                         {importedTracking[String(linkModalVehicle.vehicleExternalKey)] && (
-                            <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-md text-xs text-indigo-300 flex items-center justify-between">
+                            <div className="p-2.5 bg-light-primary-soft border border-light-primary/30 rounded-lg text-xs text-light-on-primary-soft flex items-center justify-between">
                                 <span>Atualmente vinculado a: <strong>#{importedTracking[String(linkModalVehicle.vehicleExternalKey)].taskId}</strong></span>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
+                                <button
+                                    type="button"
                                     onClick={handleUnlink}
                                     disabled={isLinking}
-                                    className="h-7 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                    className="inline-flex items-center h-7 px-2.5 rounded-md text-xs font-semibold text-light-error hover:bg-light-error-container transition-colors disabled:opacity-50"
                                 >
                                     <Unlink className="w-3.5 h-3.5 mr-1" />
                                     Desvincular
-                                </Button>
+                                </button>
                             </div>
                         )}
 
-                        <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
-                            <Button
-                                variant="outline"
+                        <div className="flex justify-end gap-2.5 pt-3 border-t border-light-outline-variant">
+                            <button
+                                type="button"
                                 onClick={() => setLinkModalVehicle(null)}
                                 disabled={isLinking}
-                                className="border-slate-700 text-slate-300 hover:bg-slate-800"
+                                className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors disabled:opacity-50"
                             >
                                 Cancelar
-                            </Button>
-                            <Button
+                            </button>
+                            <button
+                                type="button"
                                 onClick={handleConfirmLink}
                                 disabled={isLinking || !manualTaskIdInput.trim()}
-                                className="!bg-indigo-600 hover:!bg-indigo-700 !text-white font-semibold"
+                                className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm font-semibold shadow-sm transition-colors disabled:opacity-50"
                             >
                                 {isLinking ? (
                                     <>
@@ -1379,7 +1378,7 @@ export function EstoqueManager() {
                                         Salvar Vínculo
                                     </>
                                 )}
-                            </Button>
+                            </button>
                         </div>
                     </div>
                 </Modal>

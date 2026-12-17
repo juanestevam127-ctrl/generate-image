@@ -228,184 +228,262 @@ export default function ResizePage() {
     };
 
     return (
-        <div className="space-y-6 pb-20 animate-in fade-in duration-500">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-white mb-1 flex items-center">
-                        Redimensionar com IA <Maximize className="ml-2 text-indigo-400 w-6 h-6" />
-                    </h1>
-                    <p className="text-muted-foreground">
-                        Faça upload de múltiplas imagens, processe com IA e baixe os resultados.
-                    </p>
-                </div>
-            </div>
-
-            {/* Client Selector */}
-            <div className="bg-white/5 border border-white/10 p-6 rounded-xl">
-                <label className="block text-sm font-medium text-gray-300 mb-2">Selecione o Cliente</label>
-                <div className="relative">
-                    <select
-                        value={selectedClientId}
-                        onChange={(e) => setSelectedClientId(e.target.value)}
-                        className="w-full md:w-1/2 p-3 bg-black/40 border border-white/20 rounded-lg text-white appearance-none focus:ring-2 focus:ring-indigo-500 outline-none transition-all cursor-pointer hover:bg-black/60"
-                    >
-                        <option value="" className="bg-slate-900 text-gray-400">Selecione um cliente para começar...</option>
-                        {[...clients]
-                            .filter(client => client.clienteAtivo !== false)
-                            .sort((a, b) => a.name.localeCompare(b.name))
-                            .map(client => (
-                                <option key={client.id} value={client.id} className="bg-slate-900 text-white">
-                                    {client.name}
-                                </option>
-                            ))}
-                    </select>
-                    <div className="absolute inset-y-0 left-[calc(50%-2rem)] md:left-[calc(50%-2.5rem)] flex items-center pointer-events-none text-white/50">
-                        {/* Custom arrow if needed, but native is fine for now */}
+        <div className="flex flex-col gap-gutter-lg pb-16 animate-in fade-in duration-300">
+            {/* Page Header */}
+            <header className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+                <div className="flex items-center gap-gutter-md">
+                    <div className="w-11 h-11 rounded-md bg-light-primary-soft text-light-primary flex items-center justify-center shrink-0">
+                        <Maximize className="w-5 h-5" />
+                    </div>
+                    <div className="flex flex-col gap-gutter-xs">
+                        <h1 className="font-headline text-headline-lg text-light-on-surface">
+                            Redimensionar com IA
+                        </h1>
+                        <p className="font-body text-body-md text-light-on-surface-variant text-pretty">
+                            Faça upload de múltiplas imagens, processe com IA e baixe os resultados.
+                        </p>
                     </div>
                 </div>
-                {selectedClientId && (
-                    <p className="mt-2 text-sm text-indigo-300 flex items-center animate-in fade-in">
-                        <Sparkles className="w-3 h-3 mr-1" />
-                        Prompt configurado: {clients.find(c => c.id === selectedClientId)?.prompt ? "Sim" : "Não (Usará padrão)"}
-                    </p>
-                )}
-            </div>
 
-            {/* Upload Area */}
-            {processedImages.length === 0 && (
-                <Card className="border-dashed border-2 border-white/20 bg-white/5 hover:bg-white/10 transition-colors">
-                    <CardContent className="flex flex-col items-center justify-center py-12 text-center cursor-pointer" onClick={() => fileInputRef.current?.click()}>
-                        <Upload className="w-12 h-12 text-indigo-400 mb-4" />
-                        <h3 className="text-lg font-semibold text-white mb-2">Clique para fazer Upload</h3>
-                        <p className="text-muted-foreground text-sm max-w-sm">
-                            Arraste e solte ou clique para selecionar suas imagens (JPG, PNG). Múltiplos arquivos permitidos.
-                        </p>
-                        <input
-                            type="file"
-                            multiple
-                            accept="image/*"
-                            className="hidden"
-                            ref={fileInputRef}
-                            onChange={handleFileSelect}
-                        />
-                    </CardContent>
-                </Card>
-            )}
+                <button
+                    type="button"
+                    onClick={handleProcessImages}
+                    disabled={isProcessing || !selectedClientId || images.length === 0}
+                    className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:opacity-50"
+                >
+                    {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                    <span>{isProcessing ? "Processando..." : "Processar com IA"}</span>
+                </button>
+            </header>
 
-            {/* Preview Gallery - Input */}
-            {images.length > 0 && processedImages.length === 0 && !isProcessing && (
-                <div className="space-y-4">
-                    <div className="flex justify-between items-center">
-                        <h3 className="text-xl font-semibold text-white">Imagens Selecionadas ({images.length})</h3>
-                        <Button variant="ghost" onClick={() => setImages([])} className="text-red-400 hover:text-red-500">
-                            Limpar Tudo
-                        </Button>
+            {/* Main Content: Cliente + Upload em largura total */}
+            <section aria-label="Configuração e envio de imagens" className="flex flex-col gap-gutter-md">
+                    {/* Cliente Card */}
+                    <div className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+                        <label htmlFor="select-cliente-ia" className="flex flex-col gap-gutter-xs">
+                            <span className="font-label text-label-lg text-light-on-surface">Selecione o Cliente</span>
+                            <span className="font-body text-body-sm text-light-on-surface-variant">
+                                As dimensões e marca d&apos;água seguem o padrão cadastrado para a loja.
+                            </span>
+                        </label>
+                        <select
+                            id="select-cliente-ia"
+                            value={selectedClientId}
+                            onChange={(e) => setSelectedClientId(e.target.value)}
+                            className="w-full max-w-md px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none cursor-pointer"
+                        >
+                            <option value="">Selecione um cliente para começar...</option>
+                            {[...clients]
+                                .filter(client => client.clienteAtivo !== false)
+                                .sort((a, b) => a.name.localeCompare(b.name))
+                                .map(client => (
+                                    <option key={client.id} value={client.id}>
+                                        {client.name}
+                                    </option>
+                                ))}
+                        </select>
+                        {selectedClientId && (
+                            <p className="mt-1 text-body-sm text-light-primary font-medium flex items-center gap-1.5 animate-in fade-in">
+                                <Sparkles className="w-3.5 h-3.5" />
+                                Prompt configurado: {clients.find(c => c.id === selectedClientId)?.prompt ? "Sim" : "Não (Usará padrão)"}
+                            </p>
+                        )}
                     </div>
 
                     {errorMessage && (
-                        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-lg flex items-center text-red-200">
-                            <AlertCircle className="w-5 h-5 mr-3 flex-shrink-0" />
-                            <p className="text-sm">{errorMessage}</p>
-                            <Button variant="ghost" size="sm" onClick={() => setErrorMessage(null)} className="ml-auto hover:bg-red-500/10"><X size={14} /></Button>
+                        <div className="bg-light-error-container border border-light-error/30 p-4 rounded-md flex items-center text-light-on-error-container">
+                            <AlertCircle className="w-5 h-5 mr-3 shrink-0" />
+                            <p className="text-body-sm flex-1">{errorMessage}</p>
+                            <button
+                                type="button"
+                                onClick={() => setErrorMessage(null)}
+                                className="p-1 rounded hover:bg-light-error/10"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
                         </div>
                     )}
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                        {images.map((img) => (
-                            <div key={img.id} className="relative group aspect-square rounded-lg overflow-hidden border border-white/10 bg-black/40">
-                                <img src={img.preview} alt="preview" className="w-full h-full object-cover" />
-                                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                    <Button variant="destructive" size="icon" onClick={() => removeImage(img.id)}>
-                                        <X className="w-4 h-4" />
-                                    </Button>
+                    {/* Upload Dropzone */}
+                    {processedImages.length === 0 && !isProcessing && (
+                        <div className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg">
+                            <div
+                                onClick={() => fileInputRef.current?.click()}
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => {
+                                    e.preventDefault();
+                                    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                                        const newImages: UploadedImage[] = Array.from(e.dataTransfer.files).map(file => ({
+                                            id: crypto.randomUUID(),
+                                            file,
+                                            preview: URL.createObjectURL(file),
+                                            status: "pending"
+                                        }));
+                                        setImages(prev => [...prev, ...newImages]);
+                                    }
+                                }}
+                                className="cursor-pointer rounded-md border-2 border-dashed border-light-primary bg-light-primary-soft p-gutter-xl min-h-[280px] flex flex-col items-center justify-center text-center gap-gutter-md hover:bg-light-surface-container transition-colors duration-state-change"
+                            >
+                                <div className="w-14 h-14 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
+                                    <Upload className="w-6 h-6" />
                                 </div>
-                                {img.status === 'uploading' && (
-                                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10">
-                                        <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
+                                <div className="flex flex-col gap-gutter-xs max-w-md">
+                                    <span className="font-title text-title-md text-light-on-surface">
+                                        Clique para fazer Upload
+                                    </span>
+                                    <p className="font-body text-body-md text-light-on-surface-variant text-pretty">
+                                        Arraste e solte ou clique para selecionar suas imagens (JPG, PNG). Múltiplos arquivos permitidos.
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-gutter-sm">
+                                    <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-surface border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant">JPG</span>
+                                    <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-surface border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant">PNG</span>
+                                    <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-surface border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant">Lote múltiplo</span>
+                                </div>
+                                <input
+                                    type="file"
+                                    multiple
+                                    accept="image/*"
+                                    className="hidden"
+                                    ref={fileInputRef}
+                                    onChange={handleFileSelect}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Preview Gallery - Input */}
+                    {images.length > 0 && processedImages.length === 0 && !isProcessing && (
+                        <div className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg space-y-4">
+                            <div className="flex justify-between items-center">
+                                <h3 className="font-title text-title-md text-light-on-surface">
+                                    Imagens Selecionadas ({images.length})
+                                </h3>
+                                <button
+                                    type="button"
+                                    onClick={() => setImages([])}
+                                    className="text-body-sm font-label text-light-error hover:underline"
+                                >
+                                    Limpar Tudo
+                                </button>
+                            </div>
+
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                                {images.map((img) => (
+                                    <div key={img.id} className="relative group aspect-square rounded-lg overflow-hidden border border-light-outline-variant bg-light-surface-container">
+                                        <img src={img.preview} alt="preview" className="w-full h-full object-cover" />
+                                        <div className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                            <Button variant="destructive" size="icon" onClick={() => removeImage(img.id)}>
+                                                <X className="w-4 h-4" />
+                                            </Button>
+                                        </div>
+                                        {img.status === 'uploading' && (
+                                            <div className="absolute inset-0 bg-slate-900/50 flex items-center justify-center z-10">
+                                                <Loader2 className="w-7 h-7 text-white animate-spin" />
+                                            </div>
+                                        )}
                                     </div>
-                                )}
-                            </div>
-                        ))}
-                        {/* Add more button */}
-                        <div className="aspect-square rounded-lg border border-dashed border-white/20 flex items-center justify-center cursor-pointer hover:bg-white/5 transition-colors" onClick={() => fileInputRef.current?.click()}>
-                            <Upload className="w-6 h-6 text-muted-foreground" />
-                        </div>
-                    </div>
-
-                    <div className="flex justify-center pt-8">
-                        <Button
-                            size="lg"
-                            className="bg-white hover:bg-gray-100 text-slate-900 px-8 h-12 text-lg shadow-indigo-500/20 shadow-lg font-bold"
-                            onClick={handleProcessImages}
-                        >
-                            Enviar Imagens <Send className="w-5 h-5 ml-3" />
-                        </Button>
-                    </div>
-                </div>
-            )}
-
-            {/* Processing State */}
-            {isProcessing && (
-                <div className="flex flex-col items-center justify-center py-20 space-y-6 animate-in fade-in duration-500">
-                    <div className="relative">
-                        <div className="w-24 h-24 rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin" />
-                        <div className="absolute inset-0 flex items-center justify-center">
-                            <Sparkles className="w-8 h-8 text-indigo-400 animate-pulse" />
-                        </div>
-                    </div>
-                    <div className="text-center space-y-2">
-                        <h3 className="text-2xl font-bold text-white">Processando Imagens...</h3>
-                        <p className="text-muted-foreground">{statusMessage}</p>
-                    </div>
-                </div>
-            )}
-
-            {/* Results Area */}
-            {processedImages.length > 0 && (
-                <div className="space-y-6 animate-in slide-in-from-bottom-10 fade-in duration-500">
-                    <div className="flex justify-between items-center bg-green-500/10 p-4 rounded-lg border border-green-500/20">
-                        <div className="flex items-center">
-                            <CheckCircle className="w-6 h-6 text-green-400 mr-3" />
-                            <div>
-                                <h3 className="text-lg font-semibold text-green-100">Processamento Concluído!</h3>
-                                <p className="text-green-200/60 text-sm">Suas imagens foram redimensionadas com sucesso.</p>
-                            </div>
-                        </div>
-                        <Button onClick={downloadAll} className="bg-white hover:bg-gray-100 text-slate-900 font-bold">
-                            <Download className="w-4 h-4 mr-2" /> Baixar Todas
-                        </Button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {processedImages.map((img, idx) => (
-                            <Card key={idx} className="border-white/10 bg-black/40 overflow-hidden">
-                                <div className="aspect-video relative bg-black/50">
-                                    <img src={img.processedUrl} alt="Processed" className="w-full h-full object-contain" />
+                                ))}
+                                <div
+                                    className="aspect-square rounded-lg border-2 border-dashed border-light-outline-variant flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-light-primary hover:bg-light-primary-soft transition-colors text-light-on-surface-variant hover:text-light-primary"
+                                    onClick={() => fileInputRef.current?.click()}
+                                >
+                                    <Upload className="w-5 h-5" />
+                                    <span className="font-label text-[11px]">Adicionar</span>
                                 </div>
-                                <CardContent className="p-4 flex items-center justify-between">
-                                    <span className="text-sm text-gray-400 font-mono truncate max-w-[150px]">{img.fileName}</span>
-                                    <Button size="sm" variant="outline" onClick={() => downloadImage(img.processedUrl, img.fileName)}>
-                                        <Download className="w-4 h-4" />
-                                    </Button>
-                                </CardContent>
-                            </Card>
-                        ))}
-                    </div>
+                            </div>
 
-                    <div className="flex justify-center pt-8">
-                        <Button variant="ghost" onClick={() => {
-                            setProcessedImages([]);
-                            setImages([]);
-                            setStatusMessage("");
-                        }}>
-                            Processar Novas Imagens
-                        </Button>
-                    </div>
-                </div>
-            )}
+                            <div className="flex justify-end pt-3 border-t border-light-outline-variant">
+                                <button
+                                    type="button"
+                                    onClick={handleProcessImages}
+                                    className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg transition-colors"
+                                >
+                                    <span>Enviar Imagens ({images.length})</span>
+                                    <Send className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
-            {/* Loading / Processing Full Overlay if needed (optional, keeping inline for better UX) */}
+                    {/* Processing State */}
+                    {isProcessing && (
+                        <div className="bg-light-surface border border-light-outline-variant rounded-md flex flex-col items-center justify-center py-20 space-y-6 animate-in fade-in duration-300">
+                            <div className="relative">
+                                <div className="w-20 h-20 rounded-full border-4 border-light-primary-soft border-t-light-primary animate-spin" />
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                    <Sparkles className="w-7 h-7 text-light-primary animate-pulse" />
+                                </div>
+                            </div>
+                            <div className="text-center space-y-1.5">
+                                <h3 className="font-headline text-headline-md text-light-on-surface">Processando Imagens...</h3>
+                                <p className="text-body-md text-light-on-surface-variant">{statusMessage}</p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Results Area */}
+                    {processedImages.length > 0 && (
+                        <div className="space-y-4 animate-in fade-in duration-300">
+                            <div className="flex flex-wrap justify-between items-center gap-3 bg-success-container p-4 rounded-md border border-success/30">
+                                <div className="flex items-center gap-3">
+                                    <CheckCircle className="w-6 h-6 text-on-success-container shrink-0" />
+                                    <div>
+                                        <h3 className="font-title text-title-md text-on-success-container">Processamento Concluído!</h3>
+                                        <p className="text-body-sm text-on-success-container/80">
+                                            Suas imagens foram redimensionadas com sucesso.
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={downloadAll}
+                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm transition-colors"
+                                >
+                                    <Download className="w-4 h-4" />
+                                    <span>Baixar Todas</span>
+                                </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                                {processedImages.map((img, idx) => (
+                                    <div key={idx} className="bg-light-surface border border-light-outline-variant rounded-md overflow-hidden">
+                                        <div className="aspect-video relative bg-light-surface-container">
+                                            <img src={img.processedUrl} alt="Processed" className="w-full h-full object-contain" />
+                                        </div>
+                                        <div className="p-3.5 flex items-center justify-between border-t border-light-outline-variant">
+                                            <span className="font-mono text-mono-sm text-light-on-surface-variant truncate max-w-[180px]">
+                                                {img.fileName}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => downloadImage(img.processedUrl, img.fileName)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-light-primary-soft text-light-on-primary-soft hover:bg-light-secondary-container font-label text-label-sm transition-colors"
+                                            >
+                                                <Download className="w-3.5 h-3.5" />
+                                                <span>Baixar</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="flex justify-center pt-4">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setProcessedImages([]);
+                                        setImages([]);
+                                        setStatusMessage("");
+                                    }}
+                                    className="px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                                >
+                                    Processar Novas Imagens
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </section>
         </div>
     );
 }

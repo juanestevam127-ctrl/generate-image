@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Loader2, Calendar, CheckCircle2, Clock, XCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, Calendar, CheckCircle2, Clock, XCircle, AlertTriangle, ChevronLeft, ChevronRight, Filter, X, RefreshCw } from "lucide-react";
 import { fetchGlobalScheduledPostsAction } from "@/app/actions/scheduler";
 import { Card } from "@/components/ui/card";
 
@@ -39,9 +39,13 @@ export default function GlobalScheduleWidget({ isSold = false }: { isSold?: bool
     const [selectedDate, setSelectedDate] = useState<string>(getTodayBrazil());
     const [posts, setPosts] = useState<GlobalScheduledPost[]>([]);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [clientFilter, setClientFilter] = useState<string>("ALL");
+    const [statusFilter, setStatusFilter] = useState<"ALL" | "FAILED" | "POSTED" | "PENDING">("ALL");
 
-    const fetchPosts = async (date: string) => {
-        setLoading(true);
+    const fetchPosts = async (date: string, isRefresh = false) => {
+        if (isRefresh) setRefreshing(true);
+        else setLoading(true);
         try {
             const result = await fetchGlobalScheduledPostsAction(date);
             if (result.success && result.data) {
@@ -81,10 +85,12 @@ export default function GlobalScheduleWidget({ isSold = false }: { isSold?: bool
             setPosts([]);
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
     };
 
     useEffect(() => {
+        setClientFilter("ALL");
         fetchPosts(selectedDate);
     }, [selectedDate]);
 
@@ -93,129 +99,337 @@ export default function GlobalScheduleWidget({ isSold = false }: { isSold?: bool
     const formattedSelectedDate = format(new Date(`${selectedDate}T12:00:00`), "EEEE, dd 'de' MMMM", { locale: ptBR });
     const isToday = selectedDate === today;
 
-    const totalPosts = posts.length;
-    const postedFace = posts.filter(p => p.publicado).length;
-    const postedInsta = posts.filter(p => p.publicado_instagram).length;
+    const getPostStatus = (post: GlobalScheduledPost): "POSTED" | "FAILED" | "PENDING" => {
+        const isBothPosted = post.publicado && post.publicado_instagram;
+        if (isBothPosted) return "POSTED";
+        const isPast = new Date(post.data_agendamento) < new Date();
+        return isPast ? "FAILED" : "PENDING";
+    };
+
+    const availableClients = useMemo(() => {
+        const counts = new Map<string, number>();
+        posts.forEach(p => {
+            const name = p.nome_empresa || "Sem Cliente";
+            counts.set(name, (counts.get(name) || 0) + 1);
+        });
+        return Array.from(counts.entries())
+            .sort((a, b) => a[0].localeCompare(b[0]))
+            .map(([name, count]) => ({ name, count }));
+    }, [posts]);
+
+    const postsAfterClientFilter = useMemo(() => {
+        if (clientFilter === "ALL") return posts;
+        return posts.filter(p => (p.nome_empresa || "Sem Cliente") === clientFilter);
+    }, [posts, clientFilter]);
+
+    const statusCounts = useMemo(() => {
+        let posted = 0;
+        let failed = 0;
+        let pending = 0;
+        postsAfterClientFilter.forEach(p => {
+            const st = getPostStatus(p);
+            if (st === "POSTED") posted++;
+            else if (st === "FAILED") failed++;
+            else pending++;
+        });
+        return { all: postsAfterClientFilter.length, posted, failed, pending };
+    }, [postsAfterClientFilter]);
+
+    const filteredPosts = useMemo(() => {
+        if (statusFilter === "ALL") return postsAfterClientFilter;
+        return postsAfterClientFilter.filter(p => getPostStatus(p) === statusFilter);
+    }, [postsAfterClientFilter, statusFilter]);
+
+    const totalPosts = postsAfterClientFilter.length;
+    const postedFace = postsAfterClientFilter.filter(p => p.publicado).length;
+    const postedInsta = postsAfterClientFilter.filter(p => p.publicado_instagram).length;
 
     return (
-        <Card className="bg-gray-900/50 border-white/5 p-6 flex flex-col">
+        <section className="bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-xs">
             {/* Header */}
-            <div className="flex items-center justify-between mb-4 shrink-0">
-                <h3 className="text-lg font-bold text-white flex items-center">
-                    <Calendar className="w-5 h-5 mr-2 text-indigo-400" />
-                    Cronograma Global
+            <div className="flex items-center justify-between gap-2 shrink-0">
+                <h3 className="font-headline text-headline-md text-light-on-surface flex items-center gap-2">
+                    <Calendar className="w-5 h-5 text-light-primary" />
+                    <span>Cronograma Global</span>
                 </h3>
-                {isToday && (
-                    <span className="text-xs bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-full px-2 py-0.5 font-semibold">
-                        HOJE
-                    </span>
-                )}
+                <div className="flex items-center gap-2">
+                    {isToday && (
+                        <span className="text-xs bg-light-primary-soft text-light-on-primary-soft border border-light-secondary-container rounded-full px-2.5 py-0.5 font-semibold">
+                            HOJE
+                        </span>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => fetchPosts(selectedDate, true)}
+                        disabled={loading || refreshing}
+                        title="Recarregar status das postagens"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-60"
+                    >
+                        <RefreshCw className={`w-3.5 h-3.5 ${refreshing || loading ? "animate-spin" : ""}`} />
+                        <span>{refreshing ? "Atualizando..." : "Atualizar"}</span>
+                    </button>
+                </div>
             </div>
 
             {/* Date Navigation */}
-            <div className="flex items-center justify-between mb-4 bg-black/20 rounded-lg p-2">
+            <div className="flex items-center justify-between bg-light-surface-container-low border border-light-outline-variant rounded-lg p-2">
                 <button
+                    type="button"
                     onClick={() => setSelectedDate(d => addDays(d, -1))}
-                    className="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
+                    className="p-1.5 rounded-lg hover:bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface transition-colors"
                 >
                     <ChevronLeft className="w-4 h-4" />
                 </button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col items-center">
                     <input
                         type="date"
                         value={selectedDate}
                         onChange={e => setSelectedDate(e.target.value)}
-                        className="bg-transparent text-white text-sm text-center border-none outline-none cursor-pointer [color-scheme:dark]"
+                        className="bg-transparent text-light-on-surface font-mono text-sm font-semibold text-center border-none outline-none cursor-pointer"
                     />
+                    <p className="text-xs text-light-on-surface-variant capitalize">{formattedSelectedDate}</p>
                 </div>
                 <button
+                    type="button"
                     onClick={() => setSelectedDate(d => addDays(d, 1))}
-                    className="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
+                    className="p-1.5 rounded-lg hover:bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface transition-colors"
                 >
                     <ChevronRight className="w-4 h-4" />
                 </button>
             </div>
 
-            {/* Formatted date label */}
-            <p className="text-xs text-gray-400 capitalize text-center mb-3">{formattedSelectedDate}</p>
-
             {/* Stats bar */}
             {!loading && totalPosts > 0 && (
-                <div className="grid grid-cols-3 gap-2 mb-4 text-center">
-                    <div className="bg-white/5 rounded p-2">
-                        <p className="text-[10px] text-gray-400 uppercase font-bold">Total</p>
-                        <p className="text-lg font-bold text-white">{totalPosts}</p>
+                <div className="grid grid-cols-3 gap-gutter-sm text-center">
+                    <div className="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-sm">
+                        <p className="text-[10px] text-light-on-surface-variant uppercase font-bold">Total</p>
+                        <p className="font-display text-2xl text-light-on-surface tabular-nums">{totalPosts}</p>
                     </div>
-                    <div className="bg-white/5 rounded p-2">
-                        <p className="text-[10px] text-gray-400 uppercase font-bold">Face</p>
-                        <p className="text-lg font-bold text-green-400">{postedFace}</p>
+                    <div className="bg-success-container/60 border border-emerald-200 rounded-md p-gutter-sm">
+                        <p className="text-[10px] text-on-success-container uppercase font-bold">Face</p>
+                        <p className="font-display text-2xl text-on-success-container tabular-nums">{postedFace}</p>
                     </div>
-                    <div className="bg-white/5 rounded p-2">
-                        <p className="text-[10px] text-gray-400 uppercase font-bold">Insta</p>
-                        <p className="text-lg font-bold text-green-400">{postedInsta}</p>
+                    <div className="bg-success-container/60 border border-emerald-200 rounded-md p-gutter-sm">
+                        <p className="text-[10px] text-on-success-container uppercase font-bold">Insta</p>
+                        <p className="font-display text-2xl text-on-success-container tabular-nums">{postedInsta}</p>
                     </div>
                 </div>
             )}
 
+            {/* Filters Bar (Client + Status) */}
+            {!loading && posts.length > 0 && (
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-light-surface-container-low border border-light-outline-variant rounded-lg p-3">
+                    {/* Client Filter */}
+                    <div className="flex items-center gap-2 min-w-0 lg:w-72">
+                        <Filter className="w-4 h-4 text-light-primary shrink-0" />
+                        <select
+                            value={clientFilter}
+                            onChange={(e) => setClientFilter(e.target.value)}
+                            className="w-full rounded border border-light-outline-variant bg-light-surface h-9 px-2.5 text-xs font-semibold text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
+                        >
+                            <option value="ALL">Todos os clientes do dia ({posts.length})</option>
+                            {availableClients.map(c => (
+                                <option key={c.name} value={c.name}>
+                                    {c.name} ({c.count})
+                                </option>
+                            ))}
+                        </select>
+                        {clientFilter !== "ALL" && (
+                            <button
+                                type="button"
+                                onClick={() => setClientFilter("ALL")}
+                                title="Limpar filtro de cliente"
+                                className="p-1.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors shrink-0"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Status Filter Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status da postagem">
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("ALL")}
+                            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                                statusFilter === "ALL"
+                                    ? "bg-[#0037B0] text-white shadow-xs"
+                                    : "bg-light-surface border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container"
+                            }`}
+                        >
+                            Todos ({statusCounts.all})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("FAILED")}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                                statusFilter === "FAILED"
+                                    ? "bg-red-600 text-white shadow-xs"
+                                    : statusCounts.failed > 0
+                                    ? "bg-red-50 border border-red-300 text-red-700 hover:bg-red-100"
+                                    : "bg-light-surface border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container"
+                            }`}
+                        >
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            <span>Não postou / Falhou ({statusCounts.failed})</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("POSTED")}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                                statusFilter === "POSTED"
+                                    ? "bg-emerald-600 text-white shadow-xs"
+                                    : "bg-light-surface border border-light-outline-variant text-emerald-700 hover:bg-emerald-50"
+                            }`}
+                        >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Postados ({statusCounts.posted})</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter("PENDING")}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                                statusFilter === "PENDING"
+                                    ? "bg-blue-600 text-white shadow-xs"
+                                    : "bg-light-surface border border-light-outline-variant text-blue-700 hover:bg-blue-50"
+                            }`}
+                        >
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>Pendentes ({statusCounts.pending})</span>
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Legend */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-light-surface-container-low border border-light-outline-variant rounded-lg px-3.5 py-2 text-xs text-light-on-surface-variant">
+                <span className="font-bold text-light-on-surface uppercase text-[10px] tracking-wider">Legenda:</span>
+                <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-sm bg-emerald-100 border border-emerald-400 inline-block shrink-0" />
+                    <span><strong className="text-light-on-surface">Verde:</strong> Postado nas 2 redes (Face + Insta)</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-sm bg-blue-400 border border-blue-600 inline-block shrink-0" />
+                    <span><strong className="text-light-on-surface">Azul:</strong> Pendente / Agendado (horário futuro)</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-sm bg-red-600 border border-red-700 inline-block shrink-0" />
+                    <span><strong className="text-light-on-surface">Vermelho:</strong> Atenção — Passou do horário (falhou em 1 ou nas 2 redes)</span>
+                </div>
+            </div>
+
             {/* List */}
             {loading ? (
                 <div className="flex-1 flex justify-center items-center py-12">
-                    <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+                    <Loader2 className="w-6 h-6 animate-spin text-light-primary" />
                 </div>
             ) : posts.length === 0 ? (
-                <div className="flex-1 flex justify-center items-center py-12 text-gray-500 text-sm">
+                <div className="flex-1 flex justify-center items-center py-12 text-light-on-surface-variant text-sm">
                     Nenhuma postagem agendada para este dia.
                 </div>
+            ) : filteredPosts.length === 0 ? (
+                <div className="flex-1 flex flex-col justify-center items-center gap-2 py-12 text-light-on-surface-variant text-sm">
+                    <p>Nenhuma postagem encontrada com os filtros selecionados.</p>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setClientFilter("ALL");
+                            setStatusFilter("ALL");
+                        }}
+                        className="text-xs font-bold text-light-primary hover:underline"
+                    >
+                        Limpar filtros
+                    </button>
+                </div>
             ) : (
-                <div className="space-y-3 overflow-y-auto pr-1 max-h-[500px] custom-scrollbar">
-                    {posts.map((post) => {
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-sm max-h-[560px] overflow-y-auto pr-1 custom-scrollbar">
+                    {filteredPosts.map((post) => {
                         const scheduledDate = new Date(post.data_agendamento);
                         const now = new Date();
                         const isPast = scheduledDate < now;
+                        const isBothPosted = post.publicado && post.publicado_instagram;
+                        const isAlert = isPast && !isBothPosted;
+                        const isPending = !isBothPosted && !isAlert;
 
                         return (
                             <div
                                 key={post.id}
-                                className={`p-3 rounded-lg border transition-colors ${
-                                    post.publicado && post.publicado_instagram
-                                        ? 'bg-green-900/10 border-green-500/20'
-                                        : isPast && !post.publicado
-                                        ? 'bg-red-900/10 border-red-500/20'
-                                        : 'bg-indigo-900/10 border-indigo-500/15'
+                                className={`p-3.5 rounded-lg border transition-colors ${
+                                    isBothPosted
+                                        ? 'bg-success-container/35 border-emerald-300'
+                                        : isAlert
+                                        ? 'bg-red-600 border-red-700 text-white shadow-sm'
+                                        : 'bg-blue-300/80 border-blue-500 shadow-xs'
                                 }`}
                             >
                                 <div className="flex justify-between items-start mb-2">
                                     <div className="flex-1 min-w-0 mr-3">
-                                        <p className="text-xs font-bold text-indigo-400 truncate">{post.nome_empresa}</p>
-                                        <p className="text-sm font-bold text-white truncate" title={post.veiculo_gerado}>
+                                        <div className="flex items-center gap-1.5">
+                                            {isAlert && (
+                                                <AlertTriangle className="w-4 h-4 text-white shrink-0" aria-label="Atenção: falha na postagem" />
+                                            )}
+                                            <p className={`text-xs font-bold truncate ${isAlert ? 'text-white' : isPending ? 'text-blue-950' : 'text-light-primary'}`}>
+                                                {post.nome_empresa}
+                                            </p>
+                                        </div>
+                                        <p
+                                            className={`text-sm font-bold truncate ${isAlert ? 'text-white' : isPending ? 'text-slate-950' : 'text-light-on-surface'}`}
+                                            title={post.veiculo_gerado}
+                                        >
                                             {post.veiculo_gerado}
                                         </p>
-                                        <p className="text-[10px] text-gray-500 mt-0.5">{post.formato}</p>
+                                        <p className={`text-[11px] mt-0.5 ${isAlert ? 'text-white/85' : isPending ? 'text-blue-900 font-medium' : 'text-light-on-surface-variant'}`}>
+                                            {post.formato}
+                                        </p>
                                     </div>
                                     <div className="text-right shrink-0">
-                                        <p className={`text-sm font-bold ${isPast ? 'text-gray-400' : 'text-white'}`}>
+                                        <span
+                                            className={`font-mono text-xs font-bold px-2 py-0.5 rounded inline-flex items-center gap-1 ${
+                                                isAlert
+                                                    ? 'bg-white/20 text-white border border-white/30'
+                                                    : isPending
+                                                    ? 'bg-blue-700 text-white shadow-xs'
+                                                    : 'bg-light-surface-container text-light-on-surface-variant'
+                                            }`}
+                                        >
                                             {format(scheduledDate, "HH:mm")}
-                                        </p>
+                                        </span>
                                     </div>
                                 </div>
 
                                 <div className="flex gap-2 mt-2">
-                                    <div className="flex-1 bg-black/20 rounded py-1 px-2 flex justify-between items-center">
-                                        <span className="text-[10px] text-gray-400 font-bold">FACE</span>
+                                    <div
+                                        className={`flex-1 rounded py-1 px-2 flex justify-between items-center border ${
+                                            isAlert
+                                                ? 'bg-white/15 border-white/30'
+                                                : isPending
+                                                ? 'bg-white border-blue-400'
+                                                : 'bg-light-surface border-light-outline-variant'
+                                        }`}
+                                    >
+                                        <span className={`text-[10px] font-bold ${isAlert ? 'text-white' : isPending ? 'text-blue-950' : 'text-light-on-surface-variant'}`}>FACE</span>
                                         {post.publicado
-                                            ? <CheckCircle2 className="w-3 h-3 text-green-500" />
+                                            ? <CheckCircle2 className={`w-3.5 h-3.5 ${isAlert ? 'text-white' : 'text-success'}`} />
                                             : isPast
-                                            ? <XCircle className="w-3 h-3 text-red-500" />
-                                            : <Clock className="w-3 h-3 text-yellow-500" />
+                                            ? <XCircle className={`w-3.5 h-3.5 ${isAlert ? 'text-white' : 'text-light-error'}`} />
+                                            : <Clock className="w-3.5 h-3.5 text-blue-700" />
                                         }
                                     </div>
-                                    <div className="flex-1 bg-black/20 rounded py-1 px-2 flex justify-between items-center">
-                                        <span className="text-[10px] text-gray-400 font-bold">INSTA</span>
+                                    <div
+                                        className={`flex-1 rounded py-1 px-2 flex justify-between items-center border ${
+                                            isAlert
+                                                ? 'bg-white/15 border-white/30'
+                                                : isPending
+                                                ? 'bg-white border-blue-400'
+                                                : 'bg-light-surface border-light-outline-variant'
+                                        }`}
+                                    >
+                                        <span className={`text-[10px] font-bold ${isAlert ? 'text-white' : isPending ? 'text-blue-950' : 'text-light-on-surface-variant'}`}>INSTA</span>
                                         {post.publicado_instagram
-                                            ? <CheckCircle2 className="w-3 h-3 text-green-500" />
-                                            : isPast && post.publicado
-                                            ? <XCircle className="w-3 h-3 text-red-500" />
-                                            : <Clock className="w-3 h-3 text-gray-500" />
+                                            ? <CheckCircle2 className={`w-3.5 h-3.5 ${isAlert ? 'text-white' : 'text-success'}`} />
+                                            : isPast
+                                            ? <XCircle className={`w-3.5 h-3.5 ${isAlert ? 'text-white' : 'text-light-error'}`} />
+                                            : <Clock className="w-3.5 h-3.5 text-blue-700" />
                                         }
                                     </div>
                                 </div>
@@ -224,6 +438,6 @@ export default function GlobalScheduleWidget({ isSold = false }: { isSold?: bool
                     })}
                 </div>
             )}
-        </Card>
+        </section>
     );
 }

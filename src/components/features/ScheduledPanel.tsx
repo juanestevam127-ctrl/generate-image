@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Loader2, Trash2, Send, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { Loader2, Trash2, Send, CheckCircle2, XCircle, Clock, AlertTriangle, ArrowLeft, RefreshCw } from "lucide-react";
 import { getProxiedUrl } from "@/lib/imageProxy";
 
 import { useStore, Client } from "@/lib/store-context";
@@ -57,12 +57,22 @@ interface GroupedScheduledPost {
     nome_pagina?: string | null;
 }
 
-export function ScheduledPanel({ client, isSold = false }: { client: Client; isSold?: boolean }) {
+export function ScheduledPanel({
+    client,
+    isSold = false,
+    onBackToAll,
+}: {
+    client: Client;
+    isSold?: boolean;
+    onBackToAll?: () => void;
+}) {
     const { clients } = useStore();
     const [groupedPosts, setGroupedPosts] = useState<GroupedScheduledPost[]>([]);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [actionLoading, setActionLoading] = useState<string | null>(null);
     const [categoryFilter, setCategoryFilter] = useState<string>("TODOS");
+    const [statusFilter, setStatusFilter] = useState<"ALL" | "FAILED" | "POSTED" | "PENDING">("ALL");
 
     // Edit Schedule State
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -78,8 +88,9 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
         return videoExtensions.some(ext => url.toLowerCase().endsWith(ext));
     };
 
-    const fetchPosts = async () => {
-        setLoading(true);
+    const fetchPosts = async (isRefresh = false) => {
+        if (isRefresh) setRefreshing(true);
+        else setLoading(true);
         try {
             // Se isSold não foi passado explicitamente como true, busca todos para permitir filtros
             const result = await fetchScheduledPanelPostsAction(client.name, isSold ? true : undefined);
@@ -153,6 +164,7 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
             console.error("Error fetching scheduled posts:", error);
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
     };
 
@@ -366,7 +378,7 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
     if (loading) {
         return (
             <div className="flex justify-center items-center h-64">
-                <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+                <Loader2 className="w-8 h-8 animate-spin text-light-primary" />
             </div>
         );
     }
@@ -399,7 +411,14 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
         return "padrao";
     };
 
-    const filteredDisplayPosts = groupedPosts.filter(p => {
+    const getPostStatus = (post: GroupedScheduledPost): "POSTED" | "FAILED" | "PENDING" => {
+        const isBothPosted = post.publicado && post.publicado_instagram;
+        if (isBothPosted) return "POSTED";
+        const isPast = new Date(post.data_agendamento) < new Date();
+        return isPast ? "FAILED" : "PENDING";
+    };
+
+    const postsAfterCategoryFilter = groupedPosts.filter(p => {
         const postModelType = getPostModelMatch(p);
 
         if (categoryFilter !== "TODOS") {
@@ -418,40 +437,106 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
         return true;
     });
 
+    const statusCounts = {
+        all: postsAfterCategoryFilter.length,
+        failed: postsAfterCategoryFilter.filter(p => getPostStatus(p) === "FAILED").length,
+        posted: postsAfterCategoryFilter.filter(p => getPostStatus(p) === "POSTED").length,
+        pending: postsAfterCategoryFilter.filter(p => getPostStatus(p) === "PENDING").length,
+    };
+
+    const filteredDisplayPosts = statusFilter === "ALL"
+        ? postsAfterCategoryFilter
+        : postsAfterCategoryFilter.filter(p => getPostStatus(p) === statusFilter);
+
     if (groupedPosts.length === 0) {
         return (
-            <div className="text-center py-10 text-muted-foreground bg-white/5 rounded-xl border border-dashed border-white/10">
-                <p>Nenhuma postagem agendada ou no painel.</p>
+            <div className="flex flex-col gap-gutter-md">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    {onBackToAll ? (
+                        <button
+                            type="button"
+                            onClick={onBackToAll}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                        >
+                            <ArrowLeft className="w-4 h-4 text-light-primary" />
+                            <span>Voltar para Todas as Postagens do Dia</span>
+                        </button>
+                    ) : <div />}
+                    <button
+                        type="button"
+                        onClick={() => fetchPosts(true)}
+                        disabled={refreshing}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-60"
+                    >
+                        <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                        <span>{refreshing ? "Atualizando..." : "Atualizar"}</span>
+                    </button>
+                </div>
+                <div className="text-center py-12 text-light-on-surface-variant bg-light-surface rounded-md border border-dashed border-light-outline-variant">
+                    <p className="font-body text-body-md">Nenhuma postagem agendada ou no painel.</p>
+                </div>
             </div>
         );
     }
 
     return (
-        <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <h2 className="text-xl font-bold text-white uppercase tracking-wider">Estatísticas das Postagens</h2>
+        <div className="flex flex-col gap-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div className="flex flex-wrap items-center gap-3">
+                    {onBackToAll && (
+                        <button
+                            type="button"
+                            onClick={onBackToAll}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-light-primary/30 bg-light-primary-soft text-light-primary hover:bg-blue-100 font-label text-label-sm font-bold transition-colors"
+                        >
+                            <ArrowLeft className="w-4 h-4" />
+                            <span>Todas as Postagens do Dia</span>
+                        </button>
+                    )}
+                    <h2 className="font-headline text-headline-md text-light-on-surface uppercase">Estatísticas das Postagens</h2>
+                    <button
+                        type="button"
+                        onClick={() => fetchPosts(true)}
+                        disabled={refreshing}
+                        title="Recarregar status das postagens"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-60"
+                    >
+                        <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                        <span>{refreshing ? "Atualizando..." : "Atualizar"}</span>
+                    </button>
+                </div>
 
                 {/* Filtro Dinâmico de Modelos do Cliente */}
-                <div className="flex flex-wrap bg-black/40 p-1 rounded-lg border border-indigo-500/20 self-start sm:self-auto gap-1">
+                <div className="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Filtrar por modelo">
                     <button
+                        type="button"
                         onClick={() => setCategoryFilter("TODOS")}
-                        className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${categoryFilter === "TODOS" ? "bg-indigo-600 text-white shadow-lg" : "text-gray-400 hover:text-white"}`}
+                        className={`px-gutter-md py-1.5 rounded-full font-label text-label-sm transition-colors duration-state-change ${
+                            categoryFilter === "TODOS"
+                                ? "bg-[#0037B0] text-white shadow-xs"
+                                : "border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                        }`}
                     >
                         TODOS
                     </button>
                     {clientModels.map(model => {
                         const isSelected = categoryFilter === model.id;
-                        const activeColor = model.categoria === "vendido" 
-                            ? "bg-emerald-600 text-white shadow-lg" 
-                            : model.categoria === "depor" 
-                                ? "bg-amber-600 text-white shadow-lg" 
-                                : "bg-blue-600 text-white shadow-lg";
+                        const activeColor = model.categoria === "vendido"
+                            ? "bg-success text-white shadow-xs"
+                            : model.categoria === "depor"
+                                ? "bg-warning text-white shadow-xs"
+                                : "bg-[#0037B0] text-white shadow-xs";
 
                         return (
                             <button
+                                type="button"
                                 key={model.id}
                                 onClick={() => setCategoryFilter(model.id)}
-                                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all uppercase flex items-center gap-1.5 ${isSelected ? activeColor : "text-gray-400 hover:text-white"}`}
+                                className={`inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-full font-label text-label-sm uppercase transition-colors duration-state-change ${
+                                    isSelected
+                                        ? activeColor
+                                        : "border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                                }`}
                             >
                                 <span>{model.icone}</span>
                                 <span>{model.nome}</span>
@@ -460,114 +545,260 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
                     })}
                 </div>
             </div>
-            
+
+            {/* Filtro por Status + Legenda */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-light-surface border border-light-outline-variant rounded-lg p-3 shadow-xs">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status da postagem">
+                    <button
+                        type="button"
+                        onClick={() => setStatusFilter("ALL")}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                            statusFilter === "ALL"
+                                ? "bg-[#0037B0] text-white shadow-xs"
+                                : "bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container"
+                        }`}
+                    >
+                        Todos ({statusCounts.all})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setStatusFilter("FAILED")}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                            statusFilter === "FAILED"
+                                ? "bg-red-600 text-white shadow-xs"
+                                : statusCounts.failed > 0
+                                ? "bg-red-50 border border-red-300 text-red-700 hover:bg-red-100"
+                                : "bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container"
+                        }`}
+                    >
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Não postou / Falhou ({statusCounts.failed})</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setStatusFilter("POSTED")}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                            statusFilter === "POSTED"
+                                ? "bg-emerald-600 text-white shadow-xs"
+                                : "bg-light-surface-container-low border border-light-outline-variant text-emerald-700 hover:bg-emerald-50"
+                        }`}
+                    >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Postados ({statusCounts.posted})</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setStatusFilter("PENDING")}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                            statusFilter === "PENDING"
+                                ? "bg-blue-600 text-white shadow-xs"
+                                : "bg-light-surface-container-low border border-light-outline-variant text-blue-700 hover:bg-blue-50"
+                        }`}
+                    >
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>Pendentes ({statusCounts.pending})</span>
+                    </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-light-on-surface-variant">
+                    <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-emerald-200 border border-emerald-500 inline-block" />
+                        <strong className="text-light-on-surface">Verde:</strong> Postado
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-blue-400 border border-blue-600 inline-block" />
+                        <strong className="text-light-on-surface">Azul:</strong> Pendente
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-red-600 border border-red-700 inline-block" />
+                        <strong className="text-light-on-surface">Vermelho:</strong> Atenção (não postou)
+                    </span>
+                </div>
+            </div>
+
             {filteredDisplayPosts.length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground bg-white/5 rounded-xl border border-dashed border-white/10">
-                    <p>Nenhuma postagem encontrada para o filtro selecionado.</p>
+                <div className="text-center py-12 text-light-on-surface-variant bg-light-surface rounded-md border border-dashed border-light-outline-variant">
+                    <p className="font-body text-body-md">Nenhuma postagem encontrada para o filtro selecionado.</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <section aria-label="Lista de postagens e status" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md">
                     {filteredDisplayPosts.map(post => {
                         const scheduledDate = new Date(post.data_agendamento);
                         const isPast = scheduledDate < new Date();
+                        const isBothPosted = post.publicado && post.publicado_instagram;
+                        const isAlert = isPast && !isBothPosted;
+                        const isPending = !isBothPosted && !isAlert;
                         const firstImage = post.images[0];
-                        const fmtUpper = (post.formato || "").toUpperCase();
-                        const isSoldPost = fmtUpper.startsWith("VENDIDO ") || post.veiculo_gerado?.toLowerCase().includes("vendido");
-                        const isDePor = fmtUpper.includes("DE/POR") || fmtUpper.includes("DE_POR") || post.veiculo_gerado?.toLowerCase().includes("de/por") || post.caption?.toLowerCase().includes("de/por");
+
+                        const alertLabel = !post.publicado && !post.publicado_instagram
+                            ? "ATENÇÃO: NÃO POSTOU EM NENHUMA REDE"
+                            : !post.publicado
+                            ? "ATENÇÃO: FALHOU NO FACEBOOK"
+                            : "ATENÇÃO: FALHOU NO INSTAGRAM";
 
                         return (
-                            <Card key={post.id} className="bg-zinc-900 border-white/10 overflow-hidden shadow-xl flex flex-col">
+                            <article
+                                key={post.id}
+                                className={`rounded-md overflow-hidden flex flex-col transition-all ${
+                                    isAlert
+                                        ? "bg-red-50/70 border-2 border-red-600 ring-2 ring-red-500/20 shadow-md"
+                                        : isPending
+                                        ? "bg-blue-200/60 border-2 border-blue-500 shadow-xs"
+                                        : "bg-light-surface border border-emerald-300 shadow-xs"
+                                }`}
+                            >
+                                {/* Red Alert Header when past schedule & failed */}
+                                {isAlert && (
+                                    <div className="bg-red-600 text-white px-3 py-2 flex items-center gap-2 text-[11px] font-bold tracking-wide">
+                                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                                        <span className="truncate">{alertLabel}</span>
+                                    </div>
+                                )}
+
                                 {/* Image Header */}
-                                <div className="relative h-40 bg-black flex items-center justify-center">
+                                <div className="relative aspect-video bg-navy-rail overflow-hidden flex items-center justify-center">
                                     {firstImage && (
                                         checkIsVideo(firstImage.imagem) ? (
-                                            <video src={getProxiedUrl(firstImage.imagem)} className="w-full h-full object-cover opacity-60" />
+                                            <video src={getProxiedUrl(firstImage.imagem)} className="w-full h-full object-cover opacity-80" />
                                         ) : (
-                                            <img src={getProxiedUrl(firstImage.imagem)} className="w-full h-full object-cover opacity-60" alt="Preview" />
+                                            <img src={getProxiedUrl(firstImage.imagem)} className="w-full h-full object-cover opacity-80" alt="Preview" />
                                         )
                                     )}
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent flex flex-col justify-end p-3">
-                                        <div className="flex items-center gap-1.5 mb-1">
-                                            {(() => {
-                                                const matchType = getPostModelMatch(post);
-                                                const matchingModel = clientModels.find(m => m.categoria === matchType);
-                                                const badgeLabel = matchingModel?.nome || (matchType === "vendido" ? "Vendido" : matchType === "depor" ? "DE/POR" : "Padrão");
-                                                const badgeColor = matchType === "vendido"
-                                                    ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-                                                    : matchType === "depor"
-                                                        ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
-                                                        : "bg-blue-500/20 text-blue-400 border-blue-500/30";
-
-                                                return (
-                                                    <span className={`text-[9px] uppercase px-1.5 py-0.2 rounded font-black tracking-wider border ${badgeColor}`}>
-                                                        {badgeLabel}
-                                                    </span>
-                                                );
-                                            })()}
-                                        </div>
-                                        <p className="text-white font-bold truncate text-sm">{post.veiculo_gerado}</p>
-                                        <p className="text-gray-300 text-xs">{post.formato} • {post.postType}</p>
-                                    </div>
-                                    <div className="absolute top-2 right-2 bg-black/60 backdrop-blur-md px-2 py-1 rounded-md text-xs font-bold text-white flex items-center">
-                                        <Clock className="w-3 h-3 mr-1" />
-                                        {format(scheduledDate, "dd/MM HH:mm", { locale: ptBR })}
-                                    </div>
-                                </div>
-
-                            {/* Status Section */}
-                            <div className="p-4 flex-1 flex flex-col space-y-3">
-                                <div className="grid grid-cols-2 gap-2">
-                                    <div className="bg-white/5 rounded p-2 text-center">
-                                        <p className="text-[10px] text-gray-400 uppercase font-bold">Facebook</p>
-                                        <div className="flex items-center justify-center mt-1">
-                                            {post.publicado ? <CheckCircle2 className="w-4 h-4 text-green-500 mr-1" /> : (isPast ? <XCircle className="w-4 h-4 text-red-500 mr-1" /> : <Clock className="w-4 h-4 text-yellow-500 mr-1" />)}
-                                            <span className="text-xs font-medium text-white">{post.publicado ? "Postado" : (isPast ? "Falhou" : "Aguardando")}</span>
-                                        </div>
-                                    </div>
-                                    <div className="bg-white/5 rounded p-2 text-center">
-                                        <p className="text-[10px] text-gray-400 uppercase font-bold">Instagram</p>
-                                        <div className="flex items-center justify-center mt-1">
-                                            {post.publicado_instagram ? <CheckCircle2 className="w-4 h-4 text-green-500 mr-1" /> : (isPast && post.publicado ? <XCircle className="w-4 h-4 text-red-500 mr-1" /> : <Clock className="w-4 h-4 text-gray-500 mr-1" />)}
-                                            <span className="text-xs font-medium text-white">{post.publicado_instagram ? "Postado" : (isPast && post.publicado ? "Falhou" : "Pendente")}</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="mt-auto space-y-2 pt-2">
-                                    <div className="flex space-x-2">
-                                        <Button 
-                                            variant="outline" 
-                                            className="w-1/2 h-8 text-[10px] sm:text-xs border-white/10 hover:bg-white/10 px-1"
-                                            onClick={() => handleCancelSchedule(post)}
-                                            disabled={actionLoading === post.id}
-                                        >
-                                            {actionLoading === post.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Trash2 className="w-3 h-3 mr-1 text-red-400" />}
-                                            Cancelar
-                                        </Button>
-                                        <Button 
-                                            variant="outline" 
-                                            className="w-1/2 h-8 text-[10px] sm:text-xs border-indigo-500/30 text-indigo-400 hover:bg-indigo-500/10 px-1"
-                                            onClick={() => handleOpenEditModal(post)}
-                                            disabled={actionLoading === post.id}
-                                        >
-                                            <Clock className="w-3 h-3 mr-1" />
-                                            Horário
-                                        </Button>
-                                    </div>
-                                    <Button 
-                                        className="w-full h-8 text-xs !bg-indigo-600 hover:!bg-indigo-700 !text-white"
-                                        onClick={() => handleResendWebhook(post)}
-                                        disabled={actionLoading === post.id}
+                                    <span
+                                        className={`absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded font-mono text-mono-sm font-bold ${
+                                            isAlert
+                                                ? "bg-red-600 text-white border border-white/40 shadow-sm"
+                                                : isPending
+                                                ? "bg-blue-600 text-white border border-white/30 shadow-sm"
+                                                : "bg-navy-rail/90 text-white"
+                                        }`}
                                     >
-                                        {actionLoading === post.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Send className="w-3 h-3 mr-1" />}
-                                        Tentar Postar Novamente
-                                    </Button>
+                                        <Clock className="w-3.5 h-3.5" />
+                                        <span>{format(scheduledDate, "dd/MM HH:mm", { locale: ptBR })}</span>
+                                    </span>
+                                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy-rail via-navy-rail/85 to-transparent p-gutter-md flex flex-col gap-1">
+                                        {(() => {
+                                            const matchType = getPostModelMatch(post);
+                                            const matchingModel = clientModels.find(m => m.categoria === matchType);
+                                            const badgeLabel = matchingModel?.nome || (matchType === "vendido" ? "MODELO VENDIDOS" : matchType === "depor" ? "DE/POR" : "MODELO PADRÃO");
+                                            const badgeColor = matchType === "vendido"
+                                                ? "bg-success-container text-on-success-container"
+                                                : matchType === "depor"
+                                                    ? "bg-warning-container text-on-warning-container"
+                                                    : "bg-light-primary-soft text-light-on-primary-soft";
+
+                                            return (
+                                                <span className={`inline-block w-fit text-[10px] uppercase px-2 py-0.5 rounded font-bold tracking-wide ${badgeColor}`}>
+                                                    {badgeLabel}
+                                                </span>
+                                            );
+                                        })()}
+                                        <h3 className="font-title text-title-md text-white truncate">{post.veiculo_gerado}</h3>
+                                        <p className="font-label text-label-sm text-dark-on-surface-variant">{post.formato} • {post.postType}</p>
+                                    </div>
                                 </div>
-                            </div>
-                        </Card>
-                    );
-                })}
-            </div>
+
+                                {/* Status Section */}
+                                <div className="p-gutter-md flex-1 flex flex-col gap-gutter-sm">
+                                    <div className="grid grid-cols-2 gap-gutter-sm">
+                                        <div
+                                            className={`border rounded p-gutter-sm flex flex-col items-center gap-1 ${
+                                                !post.publicado && isPast
+                                                    ? "bg-red-600 border-red-700 text-white"
+                                                    : post.publicado
+                                                    ? "bg-emerald-50 border-emerald-200"
+                                                    : "bg-blue-100/80 border-blue-300"
+                                            }`}
+                                        >
+                                            <span className={`font-label text-[11px] uppercase font-bold ${
+                                                !post.publicado && isPast ? "text-white/90" : "text-light-on-surface-variant"
+                                            }`}>
+                                                Facebook
+                                            </span>
+                                            <span className={`inline-flex items-center gap-1 font-label text-label-sm font-bold ${
+                                                !post.publicado && isPast
+                                                    ? "text-white"
+                                                    : post.publicado
+                                                    ? "text-on-success-container"
+                                                    : "text-blue-700"
+                                            }`}>
+                                                {post.publicado
+                                                    ? <CheckCircle2 className="w-3.5 h-3.5 text-success" />
+                                                    : isPast
+                                                    ? <XCircle className="w-3.5 h-3.5 text-white" />
+                                                    : <Clock className="w-3.5 h-3.5 text-blue-600" />
+                                                }
+                                                <span>{post.publicado ? "Postado" : (isPast ? "Falhou" : "Aguardando")}</span>
+                                            </span>
+                                        </div>
+                                        <div
+                                            className={`border rounded p-gutter-sm flex flex-col items-center gap-1 ${
+                                                !post.publicado_instagram && isPast
+                                                    ? "bg-red-600 border-red-700 text-white"
+                                                    : post.publicado_instagram
+                                                    ? "bg-emerald-50 border-emerald-200"
+                                                    : "bg-blue-100/80 border-blue-300"
+                                            }`}
+                                        >
+                                            <span className={`font-label text-[11px] uppercase font-bold ${
+                                                !post.publicado_instagram && isPast ? "text-white/90" : "text-light-on-surface-variant"
+                                            }`}>
+                                                Instagram
+                                            </span>
+                                            <span className={`inline-flex items-center gap-1 font-label text-label-sm font-bold ${
+                                                !post.publicado_instagram && isPast
+                                                    ? "text-white"
+                                                    : post.publicado_instagram
+                                                    ? "text-on-success-container"
+                                                    : "text-blue-700"
+                                            }`}>
+                                                {post.publicado_instagram
+                                                    ? <CheckCircle2 className="w-3.5 h-3.5 text-success" />
+                                                    : isPast
+                                                    ? <XCircle className="w-3.5 h-3.5 text-white" />
+                                                    : <Clock className="w-3.5 h-3.5 text-blue-600" />
+                                                }
+                                                <span>{post.publicado_instagram ? "Postado" : (isPast ? "Falhou" : "Pendente")}</span>
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="mt-auto flex flex-col gap-gutter-xs pt-1">
+                                        <div className="grid grid-cols-2 gap-gutter-sm">
+                                            <button
+                                                type="button"
+                                                className="inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded border border-light-outline-variant bg-light-surface text-light-error hover:bg-light-error-container font-label text-label-sm transition-colors disabled:opacity-50"
+                                                onClick={() => handleCancelSchedule(post)}
+                                                disabled={actionLoading === post.id}
+                                            >
+                                                {actionLoading === post.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                                                <span>Cancelar</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="inline-flex items-center justify-center gap-1.5 px-gutter-sm py-1.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors disabled:opacity-50"
+                                                onClick={() => handleOpenEditModal(post)}
+                                                disabled={actionLoading === post.id}
+                                            >
+                                                <Clock className="w-3.5 h-3.5 text-light-primary" />
+                                                <span>Horário</span>
+                                            </button>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="w-full inline-flex items-center justify-center gap-1.5 px-gutter-md py-2 rounded bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm transition-colors disabled:opacity-50"
+                                            onClick={() => handleResendWebhook(post)}
+                                            disabled={actionLoading === post.id}
+                                        >
+                                            {actionLoading === post.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                                            <span>Tentar Postar Novamente</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </article>
+                        );
+                    })}
+                </section>
             )}
 
             {/* Edit Schedule Modal */}
@@ -577,88 +808,95 @@ export function ScheduledPanel({ client, isSold = false }: { client: Client; isS
                 title="Mudar Horário do Agendamento"
                 className="max-w-md"
             >
-                <div className="space-y-6">
+                <div className="space-y-5">
                     {editingPost && (
-                        <div className="bg-white/5 p-4 rounded-lg border border-white/10">
-                            <p className="text-sm text-gray-300 mb-2 font-medium">Resumo do Post</p>
-                            <div className="flex items-center space-x-4">
-                                <div className="w-16 h-16 rounded-md overflow-hidden bg-zinc-800 border border-white/10 shrink-0">
+                        <div className="bg-light-surface-container-low p-3.5 rounded-lg border border-light-outline-variant">
+                            <p className="text-[11px] uppercase tracking-wider text-light-on-surface-variant mb-2 font-semibold">Resumo do Post</p>
+                            <div className="flex items-center space-x-3">
+                                <div className="w-14 h-14 rounded-md overflow-hidden bg-navy-rail border border-light-outline-variant shrink-0">
                                     {checkIsVideo(editingPost.images[0].imagem) ? (
                                         <video src={editingPost.images[0].imagem} className="w-full h-full object-cover" />
                                     ) : (
                                         <img src={editingPost.images[0].imagem} className="w-full h-full object-cover" />
                                     )}
                                 </div>
-                                <div>
-                                    <p className="text-white font-bold text-sm truncate w-48">{editingPost.veiculo_gerado}</p>
-                                    <p className="text-xs text-indigo-400 font-bold">{editingPost.formato} • {editingPost.postType} • {editingPost.images.length} item(ns)</p>
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-light-on-surface font-bold text-sm truncate">{editingPost.veiculo_gerado}</p>
+                                    <p className="text-xs text-light-primary font-semibold">{editingPost.formato} • {editingPost.postType} • {editingPost.images.length} item(ns)</p>
                                 </div>
                             </div>
                         </div>
                     )}
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-gray-300">Nova Data</label>
-                            <Input
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                            <label className="text-xs font-semibold text-light-on-surface">Nova Data</label>
+                            <input
                                 type="date"
                                 value={scheduleDate}
                                 onChange={(e) => setScheduleDate(e.target.value)}
-                                className="bg-black/20"
+                                className="w-full rounded border border-light-outline-variant bg-light-surface-container-low h-10 px-3 text-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                             />
                         </div>
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-gray-300">Novo Horário</label>
-                            <Input
+                        <div className="space-y-1">
+                            <label className="text-xs font-semibold text-light-on-surface">Novo Horário</label>
+                            <input
                                 type="time"
                                 value={scheduleTime}
                                 onChange={(e) => setScheduleTime(e.target.value)}
-                                className="bg-black/20"
+                                className="w-full rounded border border-light-outline-variant bg-light-surface-container-low h-10 px-3 text-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary outline-none"
                             />
                         </div>
                     </div>
 
                     {/* Conflict Warnings */}
                     {conflicts.length > 0 && (
-                        <div className="bg-red-500/10 border border-red-500/50 p-4 rounded-lg space-y-2">
-                            <p className="text-red-400 text-xs font-bold uppercase tracking-wider flex items-center">
-                                <Clock className="w-3 h-3 mr-2" />
+                        <div className="bg-light-error-container border border-light-error/40 p-3.5 rounded-lg space-y-1.5">
+                            <p className="text-light-on-error-container text-xs font-bold uppercase tracking-wider flex items-center">
+                                <Clock className="w-3.5 h-3.5 mr-1.5" />
                                 Conflito de Horário Detectado
                             </p>
                             {conflicts.map((conflict, idx) => (
-                                <p key={idx} className="text-gray-300 text-[11px] leading-relaxed">
+                                <p key={idx} className="text-light-on-error-container text-[11px] leading-relaxed">
                                     {conflict.reason}
                                 </p>
                             ))}
-                            <p className="text-red-400/80 text-[10px] italic mt-2">
+                            <p className="text-light-error text-[10px] font-medium">
                                 Para evitar bloqueios da Meta, escolha um horário com maior intervalo.
                             </p>
                         </div>
                     )}
 
                     {/* Delay Info */}
-                    <div className="bg-indigo-500/5 border border-indigo-500/20 p-4 rounded-lg">
-                        <p className="text-indigo-400 text-[10px] font-bold uppercase tracking-wider mb-2">Intervalos Recomendados</p>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[10px] text-gray-400">
+                    <div className="bg-light-surface-container-low border border-light-outline-variant p-3.5 rounded-lg">
+                        <p className="text-light-primary text-[10px] font-bold uppercase tracking-wider mb-2">Intervalos Recomendados</p>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-light-on-surface-variant">
                             {Object.entries(POST_TYPE_CONFIG).filter(([key]) => ["CARROSSEL", "REELS", "ESTATICA"].includes(key)).map(([key, cfg]) => (
-                                <div key={key} className="flex justify-between border-b border-white/5 py-1">
+                                <div key={key} className="flex justify-between border-b border-light-outline-variant/60 py-1">
                                     <span>{cfg.label}:</span>
-                                    <span className="text-indigo-300 font-bold">{cfg.delay} min</span>
+                                    <span className="text-light-on-surface font-bold">{cfg.delay} min</span>
                                 </div>
                             ))}
                         </div>
                     </div>
 
-                    <div className="flex justify-end pt-4 space-x-3">
-                        <Button variant="ghost" onClick={() => setIsEditModalOpen(false)}>Cancelar</Button>
-                        <Button
+                    <div className="flex justify-end pt-3 border-t border-light-outline-variant gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setIsEditModalOpen(false)}
+                            className="px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="button"
                             onClick={handleSaveSchedule}
                             disabled={actionLoading === editingPost?.id}
-                            className="!bg-indigo-600 hover:!bg-indigo-700 !text-white font-bold"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0037B0] hover:bg-[#1D4ED8] text-white font-label text-label-sm transition-colors disabled:opacity-50"
                         >
-                            {actionLoading === editingPost?.id ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
-                            Salvar Horário
-                        </Button>
+                            {actionLoading === editingPost?.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                            <span>Salvar Horário</span>
+                        </button>
                     </div>
                 </div>
             </Modal>

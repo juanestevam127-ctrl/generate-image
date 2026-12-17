@@ -42,28 +42,31 @@ export default function DateFilter({ currentRange, onRangeChange }: DateFilterPr
     };
 
     return (
-        <div className="flex flex-col sm:flex-row gap-4 items-end sm:items-center">
-
+        <div className="flex flex-wrap gap-gutter-sm items-center justify-between">
             {/* Quick Presets */}
-            <div className="flex bg-gray-800 rounded-lg p-1 overflow-x-auto max-w-full">
+            <div className="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Selecionar período">
                 {presets.map((preset) => (
                     <button
+                        type="button"
                         key={preset.value}
                         onClick={() => handlePresetClick(preset.value)}
-                        className={`px-3 py-1.5 text-sm rounded-md whitespace-nowrap transition-colors ${activePreset === preset.value
-                            ? 'bg-purple-600 text-white font-medium shadow-sm'
-                            : 'text-gray-400 hover:text-white hover:bg-gray-700'
-                            }`}
+                        className={`px-gutter-md py-gutter-sm rounded border font-label text-label-lg whitespace-nowrap transition-colors duration-state-change ${
+                            activePreset === preset.value
+                                ? 'border-[#0037B0] bg-[#0037B0] text-white shadow-xs'
+                                : 'border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface'
+                        }`}
                     >
                         {preset.label}
                     </button>
                 ))}
                 <button
+                    type="button"
                     onClick={() => setIsCustomOpen(!isCustomOpen)}
-                    className={`px-3 py-1.5 text-sm rounded-md whitespace-nowrap transition-colors flex items-center gap-1 ${activePreset === 'custom'
-                        ? 'bg-purple-600 text-white font-medium shadow-sm'
-                        : 'text-gray-400 hover:text-white hover:bg-gray-700'
-                        }`}
+                    className={`px-gutter-md py-gutter-sm rounded border font-label text-label-lg whitespace-nowrap transition-colors duration-state-change inline-flex items-center gap-1.5 ${
+                        activePreset === 'custom'
+                            ? 'border-[#0037B0] bg-[#0037B0] text-white shadow-xs'
+                            : 'border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface'
+                    }`}
                 >
                     <CalendarIcon className="w-3.5 h-3.5" />
                     <span>Personalizado</span>
@@ -72,33 +75,34 @@ export default function DateFilter({ currentRange, onRangeChange }: DateFilterPr
 
             {/* Custom Date Inputs (Conditional) */}
             {isCustomOpen && (
-                <div className="flex flex-wrap items-center gap-2 bg-gray-800 p-1.5 rounded-lg border border-gray-700 animate-in fade-in zoom-in-95 duration-200">
+                <div className="flex flex-wrap items-center gap-2 bg-light-surface-container-low p-2 rounded border border-light-outline-variant animate-in fade-in zoom-in-95 duration-200">
                     <input
                         type="date"
                         value={tempStart}
                         onChange={(e) => setTempStart(e.target.value)}
-                        className="bg-gray-900 border border-gray-700 text-white text-sm rounded px-2 py-1 focus:outline-none focus:border-purple-500 w-[125px]"
+                        className="bg-light-surface border border-light-outline-variant text-light-on-surface text-sm rounded px-2 py-1 focus:outline-none focus:border-light-primary w-[135px]"
                     />
-                    <span className="text-gray-400">-</span>
+                    <span className="text-light-on-surface-variant">-</span>
                     <input
                         type="date"
                         value={tempEnd}
                         onChange={(e) => setTempEnd(e.target.value)}
-                        className="bg-gray-900 border border-gray-700 text-white text-sm rounded px-2 py-1 focus:outline-none focus:border-purple-500 w-[125px]"
+                        className="bg-light-surface border border-light-outline-variant text-light-on-surface text-sm rounded px-2 py-1 focus:outline-none focus:border-light-primary w-[135px]"
                     />
                     <button
+                        type="button"
                         onClick={handleCustomApply}
-                        className="bg-purple-600 hover:bg-purple-700 text-white text-xs px-3 py-1.5 rounded font-medium transition-colors"
+                        className="bg-[#0037B0] hover:bg-[#1D4ED8] text-white text-xs px-3 py-1.5 rounded font-semibold transition-colors"
                     >
                         Aplicar
                     </button>
                 </div>
             )}
 
-            {/* Current Range Display (Optional feedback) */}
-            <div className="hidden lg:flex items-center gap-2 text-xs text-gray-500 ml-auto">
-                <Filter className="w-3 h-3" />
-                <span>
+            {/* Current Range Display */}
+            <div className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-surface-container border border-light-outline-variant text-light-on-surface">
+                <CalendarIcon className="w-3.5 h-3.5 text-light-primary" />
+                <span className="font-mono text-mono-sm tabular-nums">
                     {format(currentRange.from, 'dd/MM/yyyy')} - {format(currentRange.to, 'dd/MM/yyyy')}
                 </span>
             </div>

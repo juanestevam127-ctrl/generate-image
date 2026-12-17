@@ -6,7 +6,7 @@ import { SoldClientManager } from "@/components/features/SoldClientManager";
 import { DynamicTable } from "@/components/features/DynamicTable";
 import { ImageEditor } from "@/components/features/ImageEditor";
 import { Button } from "@/components/ui/button";
-import { Settings, Send, Loader2, Sparkles, CheckCircle, AlertCircle, BarChart3, Image as ImageIcon } from "lucide-react";
+import { Settings, Send, Loader2, Sparkles, CheckCircle, AlertCircle, BarChart3, Image as ImageIcon, ArrowLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { UserManager } from "@/components/features/UserManager";
 import { SoldPostScheduler } from "@/components/features/SoldPostScheduler";
@@ -353,7 +353,7 @@ export default function SoldDashboardPage() {
                                             value={selectedClientId}
                                             onChange={(e) => setSelectedClientId(e.target.value)}
                                         >
-                                            <option value="" disabled>-- Escolha uma empresa --</option>
+                                            <option value="">-- Todos os Clientes (Todas as Postagens do Dia) --</option>
                                             {[...soldClients]
                                                 .filter(c => c.clienteAtivo !== false)
                                                 .sort((a, b) => a.name.localeCompare(b.name))
@@ -366,11 +366,25 @@ export default function SoldDashboardPage() {
                                         </div>
                                     </div>
                                 </div>
+                                {selectedClientId && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedClientId("")}
+                                        className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-sm font-bold transition-colors shrink-0"
+                                    >
+                                        <ArrowLeft className="w-4 h-4" />
+                                        <span>Voltar para Todas as Postagens do Dia</span>
+                                    </button>
+                                )}
                             </div>
                         </Card>
 
                         {selectedClientId && activeClient ? (
-                            <ScheduledPanel client={activeClient} isSold={true} />
+                            <ScheduledPanel
+                                client={activeClient}
+                                isSold={true}
+                                onBackToAll={() => setSelectedClientId("")}
+                            />
                         ) : (
                             <GlobalScheduleWidget isSold={true} />
                         )}

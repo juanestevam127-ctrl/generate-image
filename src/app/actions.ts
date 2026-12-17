@@ -3,6 +3,8 @@
 import { supabase } from "@/lib/supabase";
 import { revalidatePath } from "next/cache";
 
+import { parsePermissions } from "@/lib/permissions";
+
 export async function verifyLoginAction(email: string, pass: string) {
     try {
         const { data, error } = await supabase
@@ -21,8 +23,14 @@ export async function verifyLoginAction(email: string, pass: string) {
         }
 
         if (data) {
-            const { password, ...safeUser } = data;
-            return { success: true, user: safeUser };
+            const { password, permissoes, ...safeUser } = data;
+            return {
+                success: true,
+                user: {
+                    ...safeUser,
+                    permissions: parsePermissions(permissoes),
+                }
+            };
         }
 
         return { success: false, error: "Credenciais inválidas." };
@@ -45,16 +53,24 @@ export async function loadInitialDataAction() {
 
         // Fetch remaining tables in parallel — non-critical, errors won't crash
         const [usersRes, layoutsRes, configRes] = await Promise.all([
-            supabase.from("usuarios").select("email, password, role, name"),
+            supabase.from("usuarios").select("email, password, role, name, permissoes"),
             supabase.from("design_online_layouts_clientes").select("*"),
             supabase.from("configuracoes_gerais").select("*").limit(1)
         ]);
+
+        const mappedUsers = (usersRes.data || []).map((u: any) => ({
+            email: u.email,
+            password: u.password,
+            role: u.role,
+            name: u.name,
+            permissions: parsePermissions(u.permissoes),
+        }));
 
         return {
             success: true,
             data: {
                 clients: clientsRes.data || [],
-                registeredUsers: usersRes.data || [],
+                registeredUsers: mappedUsers,
                 layoutClients: layoutsRes.data || [],
                 soldClients: [],
                 configuracoesGerais: (configRes.data && configRes.data.length > 0) ? configRes.data[0] : null
