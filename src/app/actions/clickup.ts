@@ -125,8 +125,9 @@ export async function createClickupTaskAction(params: {
         });
 
         if (!res.ok) {
-            console.error("ClickUp Create Error:", await res.text());
-            throw new Error("Falha ao criar tarefa no ClickUp");
+            const errText = await res.text();
+            console.error("ClickUp Create Error:", res.status, errText);
+            throw new Error(`Falha ao criar tarefa no ClickUp (HTTP ${res.status}): ${errText.slice(0, 300)}`);
         }
 
         const data = await res.json();
