@@ -115,45 +115,19 @@ export async function createClickupTaskAction(params: {
             custom_fields
         };
 
-        let res: Response | null = null;
-        let errText = "";
-        for (let attempt = 0; attempt < 3; attempt++) {
-            res = await fetch(`https://api.clickup.com/api/v2/list/${GOS_LIST_ID}/task`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': CLICKUP_TOKEN,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(body)
-            });
+        const res = await fetch(`https://api.clickup.com/api/v2/list/${GOS_LIST_ID}/task`, {
+            method: 'POST',
+            headers: {
+                'Authorization': CLICKUP_TOKEN,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(body)
+        });
 
-            if (res.ok) break;
-            errText = await res.text();
-            if (res.status === 429 && attempt < 2) {
-                const waitMs = (attempt + 1) * 4000;
-                console.warn(`ClickUp 429 Rate Limit, aguardando ${waitMs}ms antes de tentar novamente...`);
-                await new Promise((r) => setTimeout(r, waitMs));
-                continue;
-            }
-            break;
-        }
-
-        if (!res || !res.ok) {
-            console.warn("ClickUp Create Error, acionando fallback n8n:", res?.status, errText);
-            const fallbackRes = await fetch("https://wordpress-n8n-webhook.5rqumh.easypanel.host/webhook/clickup-criar-tarefa", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(body),
-            });
-
-            if (fallbackRes.ok) {
-                const fbData = await fallbackRes.json().catch(() => ({}));
-                const fbTaskId = fbData?.taskId || fbData?.id || fbData?.data?.id || fbData?.data?.taskId || "";
-                return { success: true, data: { taskId: fbTaskId } };
-            }
-
-            const fbErr = await fallbackRes.text().catch(() => "");
-            throw new Error(`Falha ao criar tarefa no ClickUp (HTTP ${res?.status ?? 500}) e no fallback n8n (HTTP ${fallbackRes.status}): ${fbErr.slice(0, 200)}`);
+        if (!res.ok) {
+            const errText = await res.text();
+            console.error("ClickUp Create Error:", res.status, errText);
+            throw new Error(`Falha ao criar tarefa no ClickUp (HTTP ${res.status}): ${errText.slice(0, 300)}`);
         }
 
         const data = await res.json();
@@ -540,29 +514,32 @@ export async function updateClickupTaskDataAction(taskId: string, params: {
 export async function getClickupTasksStatusesAction(taskIds: string[]) {
     try {
         if (!taskIds || taskIds.length === 0) return { success: true, data: {} };
+        const targetSet = new Set(taskIds.map(String));
         const results: Record<string, { status: string; statusColor?: string }> = {};
 
-        // Fetch task info in parallel batches of 5 to avoid rate-limiting
-        const chunks: string[][] = [];
-        for (let i = 0; i < taskIds.length; i += 5) {
-            chunks.push(taskIds.slice(i, i + 5));
-        }
+        // Busca paginada na lista (100 por página) em vez de 1 request por tarefa (evita HTTP 429)
+        let page = 0;
+        while (page < 10 && Object.keys(results).length < targetSet.size) {
+            const res = await fetch(
+                `https://api.clickup.com/api/v2/list/${GOS_LIST_ID}/task?archived=false&include_closed=true&page=${page}`,
+                { headers: { "Authorization": CLICKUP_TOKEN } }
+            );
+            if (!res.ok) break;
+            const json = await res.json();
+            const tasks = json.tasks || [];
+            if (tasks.length === 0) break;
 
-        for (const chunk of chunks) {
-            await Promise.all(chunk.map(async (id) => {
-                try {
-                    const res = await fetch(`https://api.clickup.com/api/v2/task/${id}`, {
-                        headers: { "Authorization": CLICKUP_TOKEN }
-                    });
-                    if (res.ok) {
-                        const data = await res.json();
-                        results[id] = {
-                            status: data.status?.status || "desconhecido",
-                            statusColor: data.status?.color
-                        };
-                    }
-                } catch (e) {}
-            }));
+            for (const t of tasks) {
+                if (targetSet.has(String(t.id))) {
+                    results[String(t.id)] = {
+                        status: t.status?.status || "desconhecido",
+                        statusColor: t.status?.color
+                    };
+                }
+            }
+
+            if (json.last_page) break;
+            page++;
         }
 
         return { success: true, data: results };
