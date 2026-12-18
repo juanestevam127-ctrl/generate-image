@@ -1622,6 +1622,7 @@ export async function importEstoqueVehiclesAction(params: {
                 dados: dados,
                 fotos: pics,
                 clickupTaskId: taskId,
+                status_clickup: "falta arte | edição",
                 importado: false,
                 historico: historicoInicial
             }]).select().single();
@@ -1962,5 +1963,122 @@ export async function triggerOlxSyncAction(clientId: string, callbackBaseUrl?: s
     } catch (e: any) {
         console.error("triggerOlxSyncAction error:", e);
         return { success: false, error: e.message || "Erro ao solicitar atualização da OLX." };
+    }
+}
+
+function buildVehicleFingerprint(v: any): string {
+    const normalized = {
+        markName: String(v.markName || "").trim(),
+        modelName: String(v.modelName || "").trim(),
+        versionName: String(v.versionName || "").trim(),
+        year: String(v.year || "").trim(),
+        km: Number(v.km || 0),
+        saleValue: Number(v.saleValue || 0),
+        color: String(v.color || "").trim(),
+        transmissionName: String(v.transmissionName || "").trim(),
+        fuelName: String(v.fuelName || "").trim(),
+        plate: String(v.plate || "").trim(),
+        subCategoryName: String(v.subCategoryName || "").trim(),
+        observations: String(v.observations || "").trim(),
+        pictureJs: String(v.pictureJs || ""),
+    };
+    const str = JSON.stringify(normalized);
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
+    }
+    return `${str.length}:${hash >>> 0}`;
+}
+
+export async function syncAndCacheEstoqueVehiclesAction(clienteId: string, vehicles: any[]) {
+    try {
+        if (!clienteId || !Array.isArray(vehicles)) {
+            return { success: false, inserted: 0, updated: 0, unchanged: 0, removed: 0 };
+        }
+
+        const { data: existingRows, error } = await supabase
+            .from("estoque_cache")
+            .select("*")
+            .eq("cliente_id", clienteId);
+
+        if (error) {
+            console.error("syncAndCacheEstoqueVehiclesAction select error:", error);
+            return { success: false, inserted: 0, updated: 0, unchanged: 0, removed: 0 };
+        }
+
+        const existingMap = new Map<string, { id: any; hash: string }>();
+        for (const row of existingRows || []) {
+            if (row.external_key) {
+                existingMap.set(String(row.external_key), {
+                    id: row.id ?? row.Id,
+                    hash: String(row.hash_conteudo || ""),
+                });
+            }
+        }
+
+        const nowIso = new Date().toISOString();
+        const incomingKeys = new Set<string>();
+        const toInsert: any[] = [];
+        let updated = 0;
+        let unchanged = 0;
+
+        for (let i = 0; i < vehicles.length; i++) {
+            const v = vehicles[i];
+            const extKey = String(v.vehicleExternalKey || v.plate || `${v.markName}-${v.modelName}-${v.year}-${i}`);
+            incomingKeys.add(extKey);
+            const hash = buildVehicleFingerprint(v);
+            const existing = existingMap.get(extKey);
+
+            if (!existing) {
+                toInsert.push({
+                    cliente_id: clienteId,
+                    external_key: extKey,
+                    hash_conteudo: hash,
+                    dados_json: JSON.stringify(v),
+                    atualizado_em: nowIso,
+                });
+            } else if (existing.hash !== hash) {
+                await supabase
+                    .from("estoque_cache")
+                    .update({
+                        hash_conteudo: hash,
+                        dados_json: JSON.stringify(v),
+                        atualizado_em: nowIso,
+                    })
+                    .eq("id", existing.id);
+                updated++;
+            } else {
+                unchanged++;
+            }
+        }
+
+        if (toInsert.length > 0) {
+            for (let i = 0; i < toInsert.length; i += 10) {
+                const batch = toInsert.slice(i, i + 10);
+                const { error: insErr } = await supabase.from("estoque_cache").insert(batch);
+                if (insErr) {
+                    console.error("syncAndCacheEstoqueVehiclesAction insert batch error:", insErr);
+                }
+            }
+        }
+
+        let removed = 0;
+        for (const [extKey, existing] of existingMap.entries()) {
+            if (!incomingKeys.has(extKey)) {
+                await supabase.from("estoque_cache").delete().eq("id", existing.id);
+                removed++;
+            }
+        }
+
+        return {
+            success: true,
+            inserted: toInsert.length,
+            updated,
+            unchanged,
+            removed,
+        };
+    } catch (e: any) {
+        console.error("syncAndCacheEstoqueVehiclesAction error:", e);
+        return { success: false, inserted: 0, updated: 0, unchanged: 0, removed: 0 };
     }
 }

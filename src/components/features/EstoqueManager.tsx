@@ -15,12 +15,12 @@ import {
     fetchProsperitaXmlInventoryAction,
     fetchOlxInventoryAction,
     triggerOlxSyncAction,
+    syncAndCacheEstoqueVehiclesAction,
     importEstoqueVehiclesAction,
     linkEstoqueVehicleToClickupAction,
     unlinkEstoqueVehicleAction
 } from "@/app/actions/estoque";
 import { getVeiculosOperadorByClienteAction } from "@/app/actions/veiculo";
-import { getClickupTasksStatusesAction } from "@/app/actions/clickup";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -165,22 +165,16 @@ export function EstoqueManager() {
             if (!opRes.success || !opRes.data) return;
 
             const existingOps = opRes.data;
-            const taskIdsToFetch: string[] = [];
             const mapping: Record<string, { taskId: string; status: string; statusColor?: string }> = {};
+            const statusesMap: Record<string, { status: string; statusColor?: string }> = {};
 
             existingOps.forEach((op: any) => {
                 if (op.clickupTaskId) {
-                    taskIdsToFetch.push(op.clickupTaskId);
+                    statusesMap[op.clickupTaskId] = {
+                        status: op.statusClickup || op.status_clickup || "Importado",
+                    };
                 }
             });
-
-            let statusesMap: Record<string, { status: string; statusColor?: string }> = {};
-            if (taskIdsToFetch.length > 0) {
-                const sRes = await getClickupTasksStatusesAction(taskIdsToFetch);
-                if (sRes.success && sRes.data) {
-                    statusesMap = sRes.data;
-                }
-            }
 
             function cleanStr(s: any): string {
                 return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
@@ -332,7 +326,10 @@ export function EstoqueManager() {
 
             setVehicles(fetchedList);
             if (fetchedList.length > 0) {
-                await refreshImportedTracking(selectedClientId, fetchedList);
+                await Promise.all([
+                    refreshImportedTracking(selectedClientId, fetchedList),
+                    syncAndCacheEstoqueVehiclesAction(selectedClientId, fetchedList),
+                ]);
             }
         } catch (e: any) {
             setError("Erro interno ao sincronizar: " + e.message);

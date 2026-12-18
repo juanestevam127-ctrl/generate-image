@@ -227,8 +227,9 @@ export async function getVeiculosOperadorByClienteAction(clienteId: string) {
     try {
         const { data, error } = await supabase
             .from("VeiculoOperador")
-            .select("id, clickupTaskId, dados")
-            .eq("clienteId", clienteId);
+            .select("id, clickupTaskId, status_clickup, dados")
+            .eq("clienteId", clienteId)
+            .limit(1000);
 
         if (error) throw error;
         return { success: true, data: data || [] };
