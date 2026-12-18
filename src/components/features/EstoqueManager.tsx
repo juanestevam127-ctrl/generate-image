@@ -795,6 +795,7 @@ export function EstoqueManager() {
                                                         <img
                                                             src={principalPic.Link}
                                                             alt={`${v.markName} ${v.modelName}`}
+                                                            referrerPolicy="no-referrer"
                                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                                         />
                                                     ) : (
@@ -1003,7 +1004,7 @@ export function EstoqueManager() {
                                         <div className="w-16 shrink-0 flex items-center justify-center">
                                             <div className="w-14 h-10 rounded overflow-hidden bg-light-surface border border-light-outline-variant relative shrink-0">
                                                 {principalPic ? (
-                                                    <img src={principalPic.Link} alt="" className="w-full h-full object-cover" />
+                                                    <img src={principalPic.Link} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center text-light-outline">
                                                         <ImageIcon className="w-3.5 h-3.5" />
@@ -1267,6 +1268,7 @@ export function EstoqueManager() {
                                         <img
                                             src={pic.Link}
                                             alt={`Foto ${i + 1}`}
+                                            referrerPolicy="no-referrer"
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                         />
                                         <div className="absolute top-2 right-2 opacity-90 group-hover:opacity-100 transition-opacity">
