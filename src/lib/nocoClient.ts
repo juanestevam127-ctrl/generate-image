@@ -191,7 +191,10 @@ export class NocoQueryBuilder<T = any> {
         if (!item.created_at && item.CreatedAt) {
           item.created_at = item.CreatedAt;
         } else if (!item.created_at && !item.CreatedAt) {
+          // Sem data no banco: usa "agora" para não quebrar telas que formatam a data,
+          // mas marca o registro para quem precisar saber que a data é falsa.
           item.created_at = new Date().toISOString();
+          item._created_at_fallback = true;
         }
         return item;
       });

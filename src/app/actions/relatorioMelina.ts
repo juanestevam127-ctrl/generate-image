@@ -13,6 +13,28 @@ export interface ControleRelatorioMelinaItem {
     horario_mensagem_relatorio_enviada: string | null;
     horario_mensagem_melina_enviada: string | null;
     telefone_grupo: string | null;
+    /** Dia do registro (YYYY-MM-DD) no horário de Brasília; null se não houver nenhuma data. */
+    data_br: string | null;
+}
+
+const BR_DATE_FMT = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+});
+
+function toBrDateKey(iso: string | null | undefined): string | null {
+    if (!iso) return null;
+    const d = new Date(String(iso).replace(" ", "T"));
+    if (isNaN(d.getTime())) return null;
+    return BR_DATE_FMT.format(d); // en-CA => YYYY-MM-DD
+}
+
+// Data real do registro: created_at do banco; se vier vazio, o horário de envio do relatório ou da Melina.
+function resolveRelatorioDate(row: any): string | null {
+    const dbCreated = row._created_at_fallback ? null : row.created_at;
+    return dbCreated || row.horario_mensagem_relatorio_enviada || row.horario_mensagem_melina_enviada || null;
 }
 
 // 1. Obter o Token UAZAPI salvo nas configurações
@@ -147,7 +169,24 @@ export async function getRelatoriosMelinaAction(params?: { startDate?: string; e
         const { data, error } = await query;
         if (error) throw error;
 
-        return { success: true, data: (data || []) as ControleRelatorioMelinaItem[] };
+        const rows: ControleRelatorioMelinaItem[] = (data || []).map((row: any) => {
+            const { _created_at_fallback, ...rest } = row;
+            const realDate = resolveRelatorioDate(row);
+            return {
+                ...rest,
+                created_at: realDate || "",
+                data_br: toBrDateKey(realDate),
+            };
+        });
+
+        // Mais recentes primeiro, pela data real
+        const ts = (s: string) => {
+            const t = new Date(String(s).replace(" ", "T")).getTime();
+            return isNaN(t) ? 0 : t;
+        };
+        rows.sort((a, b) => ts(b.created_at) - ts(a.created_at) || b.id - a.id);
+
+        return { success: true, data: rows };
     } catch (e: any) {
         return { success: false, error: e.message || "Erro ao buscar relatórios." };
     }
@@ -325,5 +364,61 @@ export async function deleteRelatorioMelinaItemAction(id: number) {
         return { success: true };
     } catch (e: any) {
         return { success: false, error: e.message || "Erro ao deletar registro." };
+    }
+}
+
+// 11. Continuar disparos pelo fluxo do n8n (verificação humana).
+// O próprio fluxo confere o que já foi enviado hoje e não repete cliente.
+const N8N_WEBHOOK_DISPARA_RELATORIO_MELINA =
+    process.env.N8N_WEBHOOK_DISPARA_RELATORIO_MELINA ||
+    "https://criadordigital-n8n-webhook.5rqumh.easypanel.host/webhook/dispara-relatorio-melina";
+
+export async function continuarDisparosRelatorioMelinaAction(solicitadoPor?: string | null) {
+    const payload = {
+        origem: "painel-lista-carros",
+        solicitado_por: solicitadoPor || null,
+        data: toBrDateKey(new Date().toISOString()),
+        solicitado_em: new Date().toISOString(),
+    };
+
+    // O fluxo pode demorar para terminar todos os disparos; não esperamos ele acabar.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    try {
+        let res = await fetch(N8N_WEBHOOK_DISPARA_RELATORIO_MELINA, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+            cache: "no-store",
+        });
+
+        // Webhook do n8n configurado só para GET responde 404 ao POST
+        if (res.status === 404) {
+            const qs = new URLSearchParams(
+                Object.entries(payload).map(([k, v]) => [k, String(v ?? "")])
+            ).toString();
+            res = await fetch(`${N8N_WEBHOOK_DISPARA_RELATORIO_MELINA}?${qs}`, {
+                method: "GET",
+                signal: controller.signal,
+                cache: "no-store",
+            });
+        }
+
+        if (!res.ok) {
+            const text = await res.text().catch(() => "");
+            throw new Error(`n8n respondeu HTTP ${res.status}${text ? `: ${text.slice(0, 300)}` : ""}`);
+        }
+
+        return { success: true, emAndamento: false };
+    } catch (e: any) {
+        if (e?.name === "AbortError") {
+            // O n8n recebeu e ainda está processando: os disparos seguem no fluxo.
+            return { success: true, emAndamento: true };
+        }
+        return { success: false, error: e.message || "Erro ao acionar o fluxo de disparos." };
+    } finally {
+        clearTimeout(timeoutId);
     }
 }

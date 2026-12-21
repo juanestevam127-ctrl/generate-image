@@ -10,7 +10,8 @@ import {
     saveUazapiTokenAction,
     dispararRelatorioMelinaItemAction,
     dispararLoteRelatoriosMelinaAction,
-    deleteRelatorioMelinaItemAction
+    deleteRelatorioMelinaItemAction,
+    continuarDisparosRelatorioMelinaAction
 } from "@/app/actions/relatorioMelina";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,6 +68,7 @@ export default function ListaCarrosPage() {
     // Estados de Ações
     const [sendingId, setSendingId] = useState<number | null>(null);
     const [isSendingBatch, setIsSendingBatch] = useState(false);
+    const [isTriggeringFlow, setIsTriggeringFlow] = useState(false);
     const [deletingId, setDeletingId] = useState<number | null>(null);
 
     // 1. Carregamento inicial
@@ -84,11 +86,13 @@ export default function ListaCarrosPage() {
                 setItems(relRes.data);
 
                 if (!selectedDate) {
-                    if (relRes.data.length > 0) {
-                        const mostRecent = relRes.data[0].created_at.split("T")[0];
+                    const mostRecent = relRes.data.find((r) => r.data_br)?.data_br;
+                    if (mostRecent) {
                         setSelectedDate(mostRecent);
                     } else {
-                        setSelectedDate(new Date().toISOString().split("T")[0]);
+                        setSelectedDate(
+                            new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
+                        );
                     }
                 }
             }
@@ -136,8 +140,8 @@ export default function ListaCarrosPage() {
         const map: Record<string, { total: number; sucessos: number; falhas: number; pendentes: number }> = {};
 
         items.forEach((item) => {
-            if (!item.created_at) return;
-            const dateKey = item.created_at.split("T")[0];
+            if (!item.data_br) return;
+            const dateKey = item.data_br;
             if (!map[dateKey]) {
                 map[dateKey] = { total: 0, sucessos: 0, falhas: 0, pendentes: 0 };
             }
@@ -178,7 +182,7 @@ export default function ListaCarrosPage() {
     // Registros do dia selecionado
     const dayItems = useMemo(() => {
         if (!selectedDate) return [];
-        return items.filter((item) => item.created_at?.startsWith(selectedDate));
+        return items.filter((item) => item.data_br === selectedDate);
     }, [items, selectedDate]);
 
     // Métricas reais do dia cruzando Clientes Ativos UAZAPI x Disparos (1 Relatório + 1 Melina = 2 msgs/cliente)
@@ -356,6 +360,36 @@ export default function ListaCarrosPage() {
         }
     };
 
+    // Aciona o fluxo do n8n para continuar os disparos de hoje (ele pula quem já recebeu)
+    const handleContinuarDisparos = async () => {
+        if (
+            !confirm(
+                "Continuar os disparos de hoje?\n\nO fluxo do n8n vai enviar para os clientes que ainda não receberam hoje. Quem já recebeu não recebe de novo."
+            )
+        ) {
+            return;
+        }
+
+        setIsTriggeringFlow(true);
+        try {
+            const res = await continuarDisparosRelatorioMelinaAction(user?.email);
+            if (res.success) {
+                alert(
+                    res.emAndamento
+                        ? "Fluxo acionado! Os disparos estão em andamento no n8n. Clique em Atualizar daqui a pouco para acompanhar."
+                        : "Fluxo acionado com sucesso! Clique em Atualizar daqui a pouco para acompanhar os disparos."
+                );
+                setTimeout(() => loadData(true), 5000);
+            } else {
+                alert("Erro ao acionar o fluxo: " + res.error);
+            }
+        } catch (e: any) {
+            alert("Erro ao acionar o fluxo: " + e.message);
+        } finally {
+            setIsTriggeringFlow(false);
+        }
+    };
+
     // Disparar em lote todos os pendentes/falhas do dia
     const handleDispararPendentesDoDia = async () => {
         const pendentes = dayItems.filter(
@@ -444,6 +478,21 @@ export default function ListaCarrosPage() {
                             <span>Configurar Token UAZAPI</span>
                         </button>
                     )}
+
+                    <button
+                        type="button"
+                        onClick={handleContinuarDisparos}
+                        disabled={isTriggeringFlow}
+                        title="Aciona o fluxo do n8n para enviar aos clientes que ainda não receberam hoje"
+                        className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg bg-success text-white hover:bg-emerald-700 font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:opacity-60"
+                    >
+                        {isTriggeringFlow ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                            <Send className="w-4 h-4" />
+                        )}
+                        <span>{isTriggeringFlow ? "Acionando..." : "Continuar disparos de hoje"}</span>
+                    </button>
 
                     <button
                         type="button"
