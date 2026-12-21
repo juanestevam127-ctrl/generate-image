@@ -508,7 +508,7 @@ export function ClientLayoutsEditor({ layouts, onChange, clientColumnsFallback =
                                                             }
                                                         }}
                                                         placeholder="Feed, Stories"
-                                                        className="h-6 text-[10px] bg-black/60 border-light-secondary-container text-light-on-primary-soft font-mono flex-1"
+                                                        className="h-6 text-[10px] bg-white border-light-outline-variant text-slate-900 font-mono flex-1"
                                                     />
                                                     <span className="text-[9px] text-light-on-surface-variant italic">(separadas por vírgula)</span>
                                                 </div>
@@ -806,7 +806,7 @@ export function ClientLayoutsEditor({ layouts, onChange, clientColumnsFallback =
                                                                                 handleUpdateActiveLayout({ renderformMapping: newMap });
                                                                             }}
                                                                             placeholder="Ex: {{Marca}} • {{Ano}} ou {{Preço}}"
-                                                                            className="h-6 text-xs bg-light-surface-container-low border-light-secondary-container text-indigo-100 font-mono"
+                                                                            className="h-6 text-xs bg-white border-light-outline-variant text-slate-900 font-mono"
                                                                         />
                                                                     </div>
                                                                 )}
@@ -1085,7 +1085,7 @@ export function ClientLayoutsEditor({ layouts, onChange, clientColumnsFallback =
                                                                                 handleUpdateActiveLayout({ renderformMappingStories: newMap });
                                                                             }}
                                                                             placeholder="Ex: {{Marca}} • {{Ano}} ou {{Preço}}"
-                                                                            className="h-6 text-xs bg-light-surface-container-low border-light-secondary-container text-purple-100 font-mono"
+                                                                            className="h-6 text-xs bg-white border-light-outline-variant text-slate-900 font-mono"
                                                                         />
                                                                     </div>
                                                                 )}
