@@ -754,7 +754,7 @@ export function ClientLayoutsEditor({ layouts, onChange, clientColumnsFallback =
                                                                                                             newMap[comp.propertyKey] = current;
                                                                                                             handleUpdateActiveLayout({ renderformMapping: newMap });
                                                                                                         }}
-                                                                                                        className="text-[9px] bg-emerald-500/15 hover:bg-success-container text-emerald-200 border border-emerald-500/30 px-1.5 py-0.5 rounded transition-colors"
+                                                                                                        className="text-[9px] bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium border border-emerald-300 px-1.5 py-0.5 rounded transition-colors"
                                                                                                         title="Insere com R$"
                                                                                                     >
                                                                                                         + {c.name} (com R$)
@@ -768,7 +768,7 @@ export function ClientLayoutsEditor({ layouts, onChange, clientColumnsFallback =
                                                                                                             newMap[comp.propertyKey] = current;
                                                                                                             handleUpdateActiveLayout({ renderformMapping: newMap });
                                                                                                         }}
-                                                                                                        className="text-[9px] bg-teal-500/15 hover:bg-teal-500/30 text-teal-200 border border-teal-500/30 px-1.5 py-0.5 rounded transition-colors"
+                                                                                                        className="text-[9px] bg-teal-50 hover:bg-teal-100 text-teal-800 font-medium border border-teal-300 px-1.5 py-0.5 rounded transition-colors"
                                                                                                         title="Remove R$ e deixa apenas os números"
                                                                                                     >
                                                                                                         + {c.name} (sem R$)
@@ -1033,7 +1033,7 @@ export function ClientLayoutsEditor({ layouts, onChange, clientColumnsFallback =
                                                                                                             newMap[comp.propertyKey] = current;
                                                                                                             handleUpdateActiveLayout({ renderformMappingStories: newMap });
                                                                                                         }}
-                                                                                                        className="text-[9px] bg-emerald-500/15 hover:bg-success-container text-emerald-200 border border-emerald-500/30 px-1.5 py-0.5 rounded transition-colors"
+                                                                                                        className="text-[9px] bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium border border-emerald-300 px-1.5 py-0.5 rounded transition-colors"
                                                                                                         title="Insere com R$"
                                                                                                     >
                                                                                                         + {c.name} (com R$)
@@ -1047,7 +1047,7 @@ export function ClientLayoutsEditor({ layouts, onChange, clientColumnsFallback =
                                                                                                             newMap[comp.propertyKey] = current;
                                                                                                             handleUpdateActiveLayout({ renderformMappingStories: newMap });
                                                                                                         }}
-                                                                                                        className="text-[9px] bg-teal-500/15 hover:bg-teal-500/30 text-teal-200 border border-teal-500/30 px-1.5 py-0.5 rounded transition-colors"
+                                                                                                        className="text-[9px] bg-teal-50 hover:bg-teal-100 text-teal-800 font-medium border border-teal-300 px-1.5 py-0.5 rounded transition-colors"
                                                                                                         title="Remove R$ e deixa apenas os números"
                                                                                                     >
                                                                                                         + {c.name} (sem R$)
@@ -1188,7 +1188,7 @@ export function ClientLayoutsEditor({ layouts, onChange, clientColumnsFallback =
                                                             type="button"
                                                             onMouseDown={(e) => e.preventDefault()}
                                                             onClick={() => insertTagAtCursor(`{{${col.name}|sem_cifrao}}`)}
-                                                            className="text-[10px] bg-teal-500/10 hover:bg-teal-500/30 text-teal-300 border border-teal-500/30 px-2 py-0.5 rounded font-mono transition-colors"
+                                                            className="text-[10px] bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 px-2 py-0.5 rounded font-mono transition-colors"
                                                             title="Remove R$ e formata apenas o número no local do cursor"
                                                         >
                                                             + {col.name} (sem R$)
@@ -1206,7 +1206,7 @@ export function ClientLayoutsEditor({ layouts, onChange, clientColumnsFallback =
                                                             type="button"
                                                             onMouseDown={(e) => e.preventDefault()}
                                                             onClick={() => insertTagAtCursor(`{{${col.name}|lista}}`)}
-                                                            className="text-[10px] bg-green-500/10 hover:bg-green-500/30 text-green-300 border border-green-500/30 px-2 py-0.5 rounded font-mono transition-colors"
+                                                            className="text-[10px] bg-green-50 hover:bg-green-100 text-green-800 border border-green-300 px-2 py-0.5 rounded font-mono transition-colors"
                                                             title="Cria automaticamente a listinha com ✅ para cada item no local do cursor"
                                                         >
                                                             + {col.name} (Lista ✅)
