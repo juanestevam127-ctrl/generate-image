@@ -52,6 +52,14 @@ function formatTimeBR(isoOrDate?: string): string {
     return parsed.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
+function normalizeName(s?: string | null): string {
+    return String(s || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+}
+
 export default function RelatorioStoriesSegSabPage() {
     const { user, clients } = useStore();
     const [records, setRecords] = useState<StorySegSabRecord[]>([]);
@@ -95,42 +103,6 @@ export default function RelatorioStoriesSegSabPage() {
         loadData();
     }, []);
 
-    // Mapa de datas disponíveis para o histórico lateral
-    const datesMap = useMemo(() => {
-        const map: Record<string, { total: number; concluidos: number; pendentes: number; semImagem: number }> = {};
-        records.forEach((rec) => {
-            const dKey = rec.data_postagem;
-            if (!dKey) return;
-            if (!map[dKey]) {
-                map[dKey] = { total: 0, concluidos: 0, pendentes: 0, semImagem: 0 };
-            }
-            map[dKey].total++;
-            if (!rec.link_imagem) {
-                map[dKey].semImagem++;
-            } else if (rec.postado_facebook && rec.postado_instagram) {
-                map[dKey].concluidos++;
-            } else {
-                map[dKey].pendentes++;
-            }
-        });
-        return map;
-    }, [records]);
-
-    const availableDates = useMemo(() => {
-        return Object.keys(datesMap).sort((a, b) => b.localeCompare(a));
-    }, [datesMap]);
-
-    // Registros filtrados pela data selecionada
-    const currentRecords = useMemo(() => {
-        const list =
-            !selectedDate || selectedDate === "todos"
-                ? records
-                : records.filter((r) => r.data_postagem === selectedDate);
-        return [...list].sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa));
-    }, [records, selectedDate]);
-
-    const selectedDayInfo = useMemo(() => getWeekdayInfo(selectedDate), [selectedDate]);
-
     // Base de clientes ativos com imagem de Segunda e Sábado cadastrada
     const activeSegundaClients = useMemo(
         () =>
@@ -148,6 +120,55 @@ export default function RelatorioStoriesSegSabPage() {
         [clients]
     );
 
+    // Só entram no relatório registros de clientes ativos com link no guide do dia do registro
+    const eligibleRecords = useMemo(() => {
+        const segunda = new Set(activeSegundaClients.map((c) => normalizeName(c.name)));
+        const sabado = new Set(activeSabadoClients.map((c) => normalizeName(c.name)));
+        return records.filter((r) => {
+            const name = normalizeName(r.nome_empresa);
+            const day = getWeekdayInfo(r.data_postagem);
+            if (day.isSegunda) return segunda.has(name);
+            if (day.isSabado) return sabado.has(name);
+            return segunda.has(name) || sabado.has(name);
+        });
+    }, [records, activeSegundaClients, activeSabadoClients]);
+
+    // Mapa de datas disponíveis para o histórico lateral
+    const datesMap = useMemo(() => {
+        const map: Record<string, { total: number; concluidos: number; pendentes: number; semImagem: number }> = {};
+        eligibleRecords.forEach((rec) => {
+            const dKey = rec.data_postagem;
+            if (!dKey) return;
+            if (!map[dKey]) {
+                map[dKey] = { total: 0, concluidos: 0, pendentes: 0, semImagem: 0 };
+            }
+            map[dKey].total++;
+            if (!rec.link_imagem) {
+                map[dKey].semImagem++;
+            } else if (rec.postado_facebook && rec.postado_instagram) {
+                map[dKey].concluidos++;
+            } else {
+                map[dKey].pendentes++;
+            }
+        });
+        return map;
+    }, [eligibleRecords]);
+
+    const availableDates = useMemo(() => {
+        return Object.keys(datesMap).sort((a, b) => b.localeCompare(a));
+    }, [datesMap]);
+
+    // Registros filtrados pela data selecionada
+    const currentRecords = useMemo(() => {
+        const list =
+            !selectedDate || selectedDate === "todos"
+                ? eligibleRecords
+                : eligibleRecords.filter((r) => r.data_postagem === selectedDate);
+        return [...list].sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa));
+    }, [eligibleRecords, selectedDate]);
+
+    const selectedDayInfo = useMemo(() => getWeekdayInfo(selectedDate), [selectedDate]);
+
     // Clientes ativos esperados para a data selecionada (Segunda = 40, Sábado = 40, Geral = união)
     const configuredClients = useMemo(() => {
         if (selectedDayInfo.isSegunda) return activeSegundaClients;
@@ -158,13 +179,6 @@ export default function RelatorioStoriesSegSabPage() {
     }, [activeSegundaClients, activeSabadoClients, selectedDayInfo]);
 
     const dashboardMetrics = useMemo(() => {
-        const normalizeName = (s?: string | null) =>
-            String(s || "")
-                .trim()
-                .toLowerCase()
-                .normalize("NFD")
-                .replace(/[\u0300-\u036f]/g, "");
-
         const recordByNorm = new Map<string, StorySegSabRecord[]>();
         currentRecords.forEach((r) => {
             const norm = normalizeName(r.nome_empresa);
@@ -760,7 +774,7 @@ export default function RelatorioStoriesSegSabPage() {
                                         <span className="font-title text-title-md">Todos os Dias</span>
                                     </div>
                                     <span className="font-mono text-mono-sm tabular-nums">
-                                        {records.length} reg.
+                                        {eligibleRecords.length} reg.
                                     </span>
                                 </button>
 
